@@ -80,6 +80,7 @@ export const POINT_EVENTS: PointEvent[] = [
   event("professional", "alumni-mentor", "Meeting with an alumni mentor", 1, 2, true),
   event("professional", "linkedin-review", "LinkedIn review", 1, 1, true),
   event("professional", "cube-mentor", "Meeting with an active CUBE mentor", 1, 3, true),
+  event("professional", "replit-events", "Attend both Replit events", 1, 1),
 
   event("social", "project-social", "Project-wide social", 1, 2),
   event("social", "consultant-1on1", "1:1 with a fellow consultant", 1, 1),

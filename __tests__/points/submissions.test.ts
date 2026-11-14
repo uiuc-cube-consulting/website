@@ -39,9 +39,9 @@ function valid(over: Partial<{ event_key: unknown; occurred_on: unknown; note: u
 }
 
 describe("catalog matches the Point Breakdowns sheet", () => {
-  it("has six fundamentals, five professional and five social events", () => {
+  it("has six fundamentals, six professional and five social events", () => {
     expect(eventsIn("fundamentals")).toHaveLength(6);
-    expect(eventsIn("professional")).toHaveLength(5);
+    expect(eventsIn("professional")).toHaveLength(6);
     expect(eventsIn("social")).toHaveLength(5);
   });
 
@@ -69,8 +69,10 @@ describe("catalog matches the Point Breakdowns sheet", () => {
     }
   });
 
-  it("marks every professional event required for the new cohort", () => {
-    expect(eventsIn("professional").every((e) => e.requiredForNewCohort)).toBe(true);
+  it("marks every sheet professional event required for the new cohort", () => {
+    // replit-events was added mid-semester as an optional extra, not a ** requirement.
+    const optional = eventsIn("professional").filter((e) => !e.requiredForNewCohort).map((e) => e.key);
+    expect(optional).toEqual(["replit-events"]);
     expect(eventsIn("social").some((e) => e.requiredForNewCohort)).toBe(false);
   });
 
