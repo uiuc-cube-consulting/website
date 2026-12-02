@@ -280,7 +280,7 @@ export const ALUMNI_PLACEMENTS: Brand[] = [
   { name: "OpenAI",          logo: "/alumni/openai.svg",   mono: true },
   { name: "NVIDIA",          logo: "/alumni/nvidia.svg",   mono: true },
   { name: "Texas Instruments", logo: "/alumni/texas-instruments.svg", mono: true },
-  { name: "Adobe",           logo: "/alumni/adobe.png" },
+  { name: "Optiver",         logo: "/alumni/optiver.svg",  mono: true },
   { name: "Oracle",          logo: "/alumni/oracle.svg",   mono: true },
   { name: "Rippling",        logo: "/alumni/rippling.svg", mono: true },
   { name: "Scale AI",        logo: "/alumni/scale.webp" },
