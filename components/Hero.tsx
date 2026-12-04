@@ -57,7 +57,7 @@ export function Hero() {
       className="hero-spotlight relative isolate w-full overflow-hidden bg-[var(--bg-dark)] text-white"
     >
       <Image
-        src="/hero.JPG"
+        src="/hero-fa26.jpg"
         alt="CUBE Consulting team"
         fill
         priority
