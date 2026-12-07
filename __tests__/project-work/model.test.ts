@@ -38,3 +38,21 @@ it("marks overdue by calendar date, never marks a completed task late",()=>{
   expect(overdue({...task,status:"todo",due_on:"2026-10-30"} as unknown as WorkItem,"2026-10-30")).toBe(false);
   expect(overdue({...task,status:"done",due_on:"2026-10-29"} as unknown as WorkItem,"2026-10-30")).toBe(false);
 });
+describe("archive and workstream actions",()=>{
+  const REV="2026-10-30T00:00:00.123456+00:00";
+  it("parses archive and restore with a revision, and nothing else",()=>{
+    expect(parseAction({action:"archive_task",project_id:ID,task_id:ID,expected_updated_at:REV,title:"spoof",actor:"spoof"}))
+      .toEqual({action:"archive_task",project_id:ID,task_id:ID,expected_updated_at:REV});
+    expect(parseAction({action:"restore_task",project_id:ID,task_id:ID,expected_updated_at:REV}).action).toBe("restore_task");
+    expect(()=>parseAction({action:"archive_task",project_id:ID,task_id:ID})).toThrow();
+    expect(()=>parseAction({action:"archive_task",project_id:ID,task_id:"nope",expected_updated_at:REV})).toThrow();
+  });
+  it("parses workstream edits and removals",()=>{
+    expect(parseAction({action:"edit_stream",project_id:ID,stream_id:ID,title:" Discovery ",description:"Interviews"}))
+      .toEqual({action:"edit_stream",project_id:ID,stream_id:ID,title:"Discovery",description:"Interviews"});
+    expect(parseAction({action:"delete_stream",project_id:ID,stream_id:ID})).toEqual({action:"delete_stream",project_id:ID,stream_id:ID});
+    expect(()=>parseAction({action:"edit_stream",project_id:ID,stream_id:ID,title:"",description:""})).toThrow();
+    expect(()=>parseAction({action:"edit_stream",project_id:ID,stream_id:ID,title:"x".repeat(121),description:""})).toThrow();
+    expect(()=>parseAction({action:"delete_stream",project_id:ID})).toThrow();
+  });
+});

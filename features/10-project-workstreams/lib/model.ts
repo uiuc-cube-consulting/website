@@ -8,8 +8,14 @@ export type WorkItem = {
   id: string; project_id: string; workstream_id: string | null; title: string; description: string;
   assignee_id: string | null; due_on: string | null; status: Status; deliverable_url: string;
   updated_at: string;
+  /** Set when a PM/SC archived it. Null (or absent before the archive migration) otherwise. */
+  archived_at?: string | null;
 };
-export type Board = { project: Project; member_id: string; can_manage: boolean; members: Teammate[]; workstreams: Workstream[]; tasks: WorkItem[] };
+export type Board = {
+  project: Project; member_id: string; can_manage: boolean; members: Teammate[]; workstreams: Workstream[]; tasks: WorkItem[];
+  /** False until db/archive-and-workstreams.sql has run; the UI then hides archive and workstream edits. */
+  archive_available: boolean;
+};
 export class WorkError extends Error { constructor(message: string, public status = 400) { super(message); } }
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function identifier(value: unknown): string {
@@ -31,13 +37,25 @@ function link(value: unknown): string {
 }
 export type Action =
   | { action: "create_stream"; project_id: string; title: string; description: string }
+  | { action: "edit_stream"; project_id: string; stream_id: string; title: string; description: string }
+  | { action: "delete_stream"; project_id: string; stream_id: string }
+  | { action: "archive_task" | "restore_task"; project_id: string; task_id: string; expected_updated_at: string }
   | { action: "create_task" | "edit_task"; project_id: string; task_id?: string; expected_updated_at?: string; workstream_id: string | null; assignee_id: string | null; title: string; description: string; due_on: string | null; status: Status; deliverable_url: string }
   | { action: "progress"; project_id: string; task_id: string; expected_updated_at: string; status: Status; deliverable_url: string };
+function revision(value: unknown): string {
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) throw new WorkError("Reload this item before updating it.");
+  return value;
+}
 export function parseAction(value: unknown): Action {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new WorkError("Expected a work item.");
   const v = value as Record<string, unknown>;
   const project_id = identifier(v.project_id);
   if (v.action === "create_stream") return { action: v.action, project_id, title: text(v.title, "Workstream title", 120, true), description: text(v.description, "Description", 1000) };
+  if (v.action === "edit_stream") return { action: v.action, project_id, stream_id: identifier(v.stream_id), title: text(v.title, "Workstream title", 120, true), description: text(v.description, "Description", 1000) };
+  if (v.action === "delete_stream") return { action: v.action, project_id, stream_id: identifier(v.stream_id) };
+  if (v.action === "archive_task" || v.action === "restore_task") {
+    return { action: v.action, project_id, task_id: identifier(v.task_id), expected_updated_at: revision(v.expected_updated_at) };
+  }
   if (!["create_task", "edit_task", "progress"].includes(v.action as string)) throw new WorkError("Unknown work action.");
   if (!(STATUSES as readonly unknown[]).includes(v.status)) throw new WorkError("Choose a task status.");
   let update = {};

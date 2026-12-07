@@ -6,7 +6,8 @@ accountability project teams. It does not read or expose accountability ratings.
 ## Enable
 
 Apply `db/schema.sql`, `features/05-accountability-tracker/db/schema.sql`, then
-`features/10-project-workstreams/db/schema.sql`. Existing `projects` and
+`features/10-project-workstreams/db/schema.sql`, then
+`features/10-project-workstreams/db/archive-and-workstreams.sql`. Existing `projects` and
 `project_members` rosters are reused; a matching preference is **not** a project
 seat. The migration is additive/idempotent and seeds no actual tasks.
 
@@ -20,7 +21,19 @@ A club-wide PM/SC title without the corresponding project seat grants no access.
 Every teammate can view the shared board. Members can change only their own
 assigned deliverables' status and document link; they cannot change owner,
 deadline or scope. Statuses: To do, In progress, Blocked, In review, Done.
-The board supports My work, workstream, owner and overdue filters. Deadlines are
+The board supports My work, workstream, owner and overdue filters.
+
+Cards can be **dragged between status columns**. A drop saves through the same
+`progress` action as the editor, with the card's revision, so a stale drag is
+refused and the card snaps back with the error. Leaders can drag any card,
+members only their own; the editor stays available for keyboard and touch.
+
+Leaders can **archive** a deliverable (an `archived_at` stamp; the row is kept)
+and restore it. Archived items are hidden unless "Show archived" is on, don't
+count toward the completed/overdue totals, and can't be edited until restored.
+Leaders can **rename or remove a workstream**: removing one moves its items to
+General and deletes no work. Until `archive-and-workstreams.sql` has run, the
+board still loads and these controls are hidden. Deadlines are
 calendar dates and overdue uses the Central date; today's work is not late.
 Archived projects remain readable but all writes are blocked.
 
@@ -43,7 +56,7 @@ an unavailable state, never a fake saved item.
 ## Verification
 
 Run `npx tsc --noEmit`, targeted ESLint and `npm test -- --runInBand`.
-`__tests__/project-work/schema.test.sql` is for a **disposable** test database
-only after the schemas above. It checks project-seat authority, other-team
+`__tests__/project-work/schema.test.sql` and `archive-and-workstreams.test.sql`
+are for a **disposable** test database only after the schemas above. It checks project-seat authority, other-team
 rejection, assignment scope, member-owned progress, stale edits, archived
 projects and denied anonymous access. It uses fictional fixtures and rolls back.

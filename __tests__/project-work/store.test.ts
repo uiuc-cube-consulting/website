@@ -7,9 +7,10 @@ const projects=[{id:P,name:"Example project",client:null,cohort:"TEST",active:tr
 let seats:{project_id:string}[];
 let seat:string;
 let taskError:null|{code:string};
+let archiveColumn:boolean;
 let calls:{table:string;select:string;filters:unknown[][]}[];
 beforeEach(()=>{
-  jest.clearAllMocks();seats=[{project_id:P}];seat="consultant";taskError=null;calls=[];
+  jest.clearAllMocks();seats=[{project_id:P}];seat="consultant";taskError=null;archiveColumn=true;calls=[];
   process.env.NEXT_PUBLIC_SUPABASE_URL="https://example.supabase.co";process.env.SUPABASE_SERVICE_ROLE_KEY="fixture-only";
   from.mockImplementation((table:string)=>{
     const call={table,select:"",filters:[] as unknown[][]};calls.push(call);
@@ -20,7 +21,8 @@ beforeEach(()=>{
       order:jest.fn(()=>q),
       then:(resolve:(v:unknown)=>unknown,reject:(e:unknown)=>unknown)=>{
         const data=table==="projects"?projects:table==="project_members"?(call.select.includes("members(")?[{member_id:M,seat,members:{full_name:"Example Member"}}]:seats):[];
-        return Promise.resolve({data,error:table==="project_work_items"?taskError:null}).then(resolve,reject);
+        const missingColumn=table==="project_work_items"&&!archiveColumn&&call.select.includes("archived_at");
+        return Promise.resolve({data:missingColumn?null:data,error:missingColumn?{code:"42703"}:table==="project_work_items"?taskError:null}).then(resolve,reject);
       },
     };return q;
   });
@@ -61,4 +63,14 @@ it("derives the RPC actor and propagates conflicts",async()=>{
   expect(rpc).toHaveBeenCalledWith("project_work_mutate",{actor:M,payload:action});
   rpc.mockResolvedValue({error:{code:"P0001"}});
   await expect(mutateWork({id:M,role:"member"},action)).rejects.toMatchObject({status:409});
+});
+
+it("loads the board without archive support before the archive migration runs",async()=>{
+  archiveColumn=false;
+  const board=await loadBoard({id:M,role:"exec"},P);
+  expect(board.archive_available).toBe(false);
+  expect(calls.filter(c=>c.table==="project_work_items").map(c=>c.select.includes("archived_at"))).toEqual([true,false]);
+  archiveColumn=true;calls=[];
+  expect((await loadBoard({id:M,role:"exec"},P)).archive_available).toBe(true);
+  expect(calls.filter(c=>c.table==="project_work_items")).toHaveLength(1);
 });
