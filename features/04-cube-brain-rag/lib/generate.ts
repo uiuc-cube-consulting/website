@@ -6,12 +6,17 @@
 // Calls the Gemini (Google AI Studio) REST API directly (no SDK dependency).
 
 import type { Retrieved } from "./corpus";
+import type { Citation } from "./citations";
 
 export type Answer = {
   answer: string;
-  citations: { id: string; title: string }[];
+  citations: Citation[];
   mode: "gemini" | "extractive" | "empty";
 };
+
+function toCitations(chunks: Retrieved[]): Citation[] {
+  return chunks.map((c) => ({ id: c.id, title: c.title, client: c.client, term: c.term }));
+}
 
 function context(chunks: Retrieved[]): string {
   return chunks.map((c, i) => `[${i + 1}] ${c.title}\n${c.text}`).join("\n\n");
@@ -42,7 +47,7 @@ function extractive(question: string, chunks: Retrieved[]): Answer {
     .join("\n");
   return {
     answer: `${lead}\n\n${body}`,
-    citations: chunks.map((c) => ({ id: c.id, title: c.title })),
+    citations: toCitations(chunks),
     mode: "extractive",
   };
 }
@@ -109,7 +114,7 @@ export async function generateAnswer(question: string, chunks: Retrieved[]): Pro
 
     return {
       answer: text,
-      citations: chunks.map((c) => ({ id: c.id, title: c.title })),
+      citations: toCitations(chunks),
       mode: "gemini",
     };
   } catch {

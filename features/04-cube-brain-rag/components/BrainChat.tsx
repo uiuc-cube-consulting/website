@@ -1,14 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { BRAIN_QUESTION_LIMIT } from "../lib/limits";
 import { BrainMarkdown } from "./BrainMarkdown";
+import { sourceHref, visibleSources, type Citation } from "../lib/citations";
 
 type Msg = {
   role: "user" | "assistant";
   content: string;
-  citations?: { id: string; title: string }[];
+  citations?: Citation[];
   mode?: string;
 };
 
@@ -98,8 +100,17 @@ export function BrainChat() {
                   <div className="mt-3 border-t border-[var(--border)] pt-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Sources</p>
                     <ol className="mt-1 list-decimal space-y-0.5 pl-4 text-[12px] text-[var(--muted)]">
-                      {m.citations.map((c) => (
-                        <li key={c.id}>{c.title}</li>
+                      {/* value keeps each source's original number, so [2] in the answer
+                          still matches "2." here when uncited sources are hidden. */}
+                      {visibleSources(m.content, m.citations, m.mode).map(({ n, citation: c }) => (
+                        <li key={c.id} value={n}>
+                          <Link
+                            href={sourceHref(c)}
+                            className="underline decoration-[var(--border)] underline-offset-2 hover:text-[var(--bg-dark)] hover:decoration-[var(--gold)]"
+                          >
+                            {c.title}
+                          </Link>
+                        </li>
                       ))}
                     </ol>
                   </div>

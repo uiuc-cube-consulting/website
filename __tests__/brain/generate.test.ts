@@ -11,7 +11,7 @@ const chunks: Retrieved[] = [{
   source: "synthetic fixture",
   score: 1,
 }];
-const citations = [{ id: "sample-project", title: "Sample project" }];
+const citations = [{ id: "sample-project", title: "Sample project", client: "Example", term: "Spring 2026" }];
 
 describe("generateAnswer", () => {
   const originalKey = process.env.GEMINI_API_KEY;
