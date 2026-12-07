@@ -75,8 +75,9 @@ Put these in `.env.local` for local development **and** in the Vercel project fo
 deploys. The browser Supabase client needs the `NEXT_PUBLIC_*` values at build time,
 so set them before building.
 
-> There's no committed `.env.example` yet. `.gitignore` currently ignores `.env*`, and
-> #44 tracks adding a complete one. Until then, use the tables below.
+> Start from the template: `cp .env.example .env.local`. It lists every variable the
+> code reads, grouped by feature, with what each does and what happens when it's unset.
+> Never put real values in `.env.example`; it's committed.
 
 **Required for the portal**
 
