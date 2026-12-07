@@ -21,5 +21,6 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm test -- --runInBand
-      # Full-repository lint is still blocked by issue #40. Do not hide those
-      # failures behind continue-on-error or block unrelated PRs with them.
+      - run: npx eslint .
+      # The issue claim-label script (.github/scripts) is plain Node.
+      - run: node --test .github/scripts/claim-labels.test.cjs
