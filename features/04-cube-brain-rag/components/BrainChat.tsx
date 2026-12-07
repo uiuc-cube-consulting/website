@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { BRAIN_QUESTION_LIMIT } from "../lib/limits";
+import { BrainMarkdown } from "./BrainMarkdown";
 
 type Msg = {
   role: "user" | "assistant";
@@ -49,7 +50,16 @@ export function BrainChat() {
 
   return (
     <div className="flex h-[calc(100vh-16rem)] min-h-[420px] flex-col overflow-hidden rounded-3xl border border-[var(--border)] bg-white">
-      <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto p-5 md:p-6">
+      {/* aria-live: screen readers announce each new message as it is added. */}
+      <div
+        ref={scrollRef}
+        className="flex-1 space-y-4 overflow-y-auto p-5 md:p-6"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-busy={busy}
+        aria-label="Conversation with CUBE Brain"
+      >
         {messages.length === 0 ? (
           <div className="mx-auto max-w-xl py-8 text-center">
             <h2 className="font-display text-xl font-bold text-[var(--bg-dark)]">Ask about CUBE’s past work</h2>
@@ -78,7 +88,12 @@ export function BrainChat() {
                     : "border border-[var(--border)] bg-[var(--bg-cream)]/50 text-[var(--bg-dark)]"
                 }`}
               >
-                <p className="whitespace-pre-wrap">{m.content}</p>
+                {m.role === "assistant" && m.mode ? (
+                  <BrainMarkdown>{m.content}</BrainMarkdown>
+                ) : (
+                  // User messages and errors stay plain text.
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                )}
                 {m.citations && m.citations.length > 0 && (
                   <div className="mt-3 border-t border-[var(--border)] pt-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Sources</p>

@@ -17,15 +17,29 @@ function context(chunks: Retrieved[]): string {
   return chunks.map((c, i) => `[${i + 1}] ${c.title}\n${c.text}`).join("\n\n");
 }
 
+/** Backslash-escape Markdown syntax in corpus text placed into a Markdown answer. */
+export function escapeMarkdown(s: string): string {
+  return s.replace(/[\\`*_[\]<>#|~]/g, (c) => `\\${c}`);
+}
+
+let warnedNoKey = false;
+/** Tell whoever deploys the site, once per server process, never the member. */
+function warnNoKeyOnce() {
+  if (warnedNoKey) return;
+  warnedNoKey = true;
+  console.warn("[brain] GEMINI_API_KEY is not set; answering in extractive mode.");
+}
+
 function extractive(question: string, chunks: Retrieved[]): Answer {
-  const lead = `Here’s what I found in CUBE’s past work related to “${question.trim()}”. (Set GEMINI_API_KEY for a synthesized answer.)`;
+  const lead = `Here’s what I found in CUBE’s past work related to “${escapeMarkdown(question.trim())}”:`;
+  // A Markdown list, rendered by the chat like a Gemini answer.
   const body = chunks
     .map((c) => {
       const did = c.text.split("What CUBE did:")[1]?.trim() || c.text;
       const snippet = did.length > 280 ? did.slice(0, 280).trimEnd() + "…" : did;
-      return `• ${c.title} — ${snippet}`;
+      return `- **${escapeMarkdown(c.title)}**: ${escapeMarkdown(snippet.replace(/\s+/g, " "))}`;
     })
-    .join("\n\n");
+    .join("\n");
   return {
     answer: `${lead}\n\n${body}`,
     citations: chunks.map((c) => ({ id: c.id, title: c.title })),
@@ -44,7 +58,10 @@ export async function generateAnswer(question: string, chunks: Retrieved[]): Pro
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) return extractive(question, chunks);
+  if (!apiKey) {
+    warnNoKeyOnce();
+    return extractive(question, chunks);
+  }
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const system =

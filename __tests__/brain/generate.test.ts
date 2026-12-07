@@ -1,4 +1,4 @@
-import { generateAnswer } from "@/features/04-cube-brain-rag/lib/generate";
+import { escapeMarkdown, generateAnswer } from "@/features/04-cube-brain-rag/lib/generate";
 import type { Retrieved } from "@/features/04-cube-brain-rag/lib/corpus";
 
 const chunks: Retrieved[] = [{
@@ -39,9 +39,14 @@ describe("generateAnswer", () => {
   });
 
   test("no API key returns an extractive answer with citations", async () => {
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
     const result = await generateAnswer("prototype", chunks);
     expect(result.mode).toBe("extractive");
     expect(result.answer).toContain("Built a sample prototype.");
+    // A Markdown list item per source, and no deploy hint shown to members.
+    expect(result.answer).toContain("- **Sample project**:");
+    expect(result.answer).not.toMatch(/GEMINI|API_KEY/);
+    warn.mockRestore();
     expect(result.citations).toEqual(citations);
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -65,5 +70,11 @@ describe("generateAnswer", () => {
       citations,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("escapeMarkdown", () => {
+  test("escapes Markdown syntax in corpus text", () => {
+    expect(escapeMarkdown("a*b_c [d] `e`")).toBe("a\\*b\\_c \\[d\\] \\`e\\`");
   });
 });
