@@ -10,8 +10,10 @@ const chunks: Retrieved[] = [{
   text: "Project context. What CUBE did: Built a sample prototype.",
   source: "synthetic fixture",
   score: 1,
+  coverage: 1,
 }];
-const citations = [{ id: "sample-project", title: "Sample project", client: "Example", term: "Spring 2026" }];
+const citations = [{ id: "sample-project", title: "Sample project", client: "Example", term: "Spring 2026", strength: "strong" }];
+const wellCovered = { level: "well", matching: 1, label: "Well covered by 1 past project" };
 
 describe("generateAnswer", () => {
   const originalKey = process.env.GEMINI_API_KEY;
@@ -68,8 +70,37 @@ describe("generateAnswer", () => {
       mode: "gemini",
       answer: "Built a prototype [1].",
       citations,
+      confidence: wellCovered,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("confidence", () => {
+  const originalKey = process.env.GEMINI_API_KEY;
+  afterEach(() => {
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+    jest.restoreAllMocks();
+  });
+
+  test("weak retrieval says so and skips the model call", async () => {
+    process.env.GEMINI_API_KEY = "test-only-key";
+    const fetchMock = jest.spyOn(global, "fetch").mockRejectedValue(new Error("Unexpected fetch"));
+    const weakChunks = chunks.map((c) => ({ ...c, coverage: 0.2 }));
+    const result = await generateAnswer("prototype", weakChunks);
+    expect(result.mode).toBe("weak");
+    expect(result.confidence).toEqual({ level: "weak", matching: 0, label: "Not much in the library on this" });
+    expect(result.answer).toContain("Try rephrasing");
+    expect(result.citations[0].strength).toBe("weak");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test("partial coverage still answers, labelled as partly covered", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    const result = await generateAnswer("prototype", chunks.map((c) => ({ ...c, coverage: 0.4 })));
+    expect(result.mode).toBe("extractive");
+    expect(result.confidence?.label).toBe("Partly covered by 1 past project");
   });
 });
 

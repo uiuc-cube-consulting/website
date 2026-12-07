@@ -2,8 +2,9 @@
 // case-study library. Pure, shared by the chat UI and tests.
 
 import { caseStudiesHref } from "@/features/01-case-study-engine/lib/url-filters";
+import type { Strength } from "./confidence";
 
-export type Citation = { id: string; title: string; client?: string; term?: string };
+export type Citation = { id: string; title: string; client?: string; term?: string; strength?: Strength };
 
 /**
  * The 1-based source numbers cited in an answer, ascending and unique.

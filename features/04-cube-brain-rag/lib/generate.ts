@@ -7,15 +7,46 @@
 
 import type { Retrieved } from "./corpus";
 import type { Citation } from "./citations";
+import { overallConfidence, strengthOf, type Confidence } from "./confidence";
 
 export type Answer = {
   answer: string;
   citations: Citation[];
-  mode: "gemini" | "extractive" | "empty";
+  /** "weak": nothing retrieved matched well enough to answer from. */
+  mode: "gemini" | "extractive" | "empty" | "weak";
+  /** How well the library covers the question. Absent when nothing was retrieved. */
+  confidence?: Confidence;
 };
 
 function toCitations(chunks: Retrieved[]): Citation[] {
-  return chunks.map((c) => ({ id: c.id, title: c.title, client: c.client, term: c.term }));
+  return chunks.map((c) => ({
+    id: c.id,
+    title: c.title,
+    client: c.client,
+    term: c.term,
+    strength: strengthOf(c.coverage),
+  }));
+}
+
+function confidenceOf(chunks: Retrieved[]): Confidence {
+  return overallConfidence(chunks.map((c) => strengthOf(c.coverage)));
+}
+
+/**
+ * Nothing retrieved matched well. Say so instead of handing weak context to the
+ * model, which would write a confident-sounding answer from it anyway.
+ */
+function weak(chunks: Retrieved[], confidence: Confidence): Answer {
+  return {
+    answer:
+      "I didn’t find past CUBE projects that closely match this. The nearest ones are listed below, " +
+      "but treat them as a loose starting point.\n\n" +
+      "Try rephrasing with a specific topic, industry, or deliverable, for example “market sizing”, " +
+      "“app development”, or “social media marketing”.",
+    citations: toCitations(chunks),
+    mode: "weak",
+    confidence,
+  };
 }
 
 function context(chunks: Retrieved[]): string {
@@ -62,10 +93,13 @@ export async function generateAnswer(question: string, chunks: Retrieved[]): Pro
     };
   }
 
+  const confidence = confidenceOf(chunks);
+  if (confidence.level === "weak") return weak(chunks, confidence);
+
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     warnNoKeyOnce();
-    return extractive(question, chunks);
+    return { ...extractive(question, chunks), confidence };
   }
 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
@@ -103,21 +137,22 @@ export async function generateAnswer(question: string, chunks: Retrieved[]): Pro
 
     if (!res.ok) {
       // Fall back gracefully rather than failing the request.
-      return extractive(question, chunks);
+      return { ...extractive(question, chunks), confidence };
     }
     const data = await res.json();
     const parts = data?.candidates?.[0]?.content?.parts;
     const text = Array.isArray(parts)
       ? parts.map((p: { text?: string }) => p.text ?? "").join("")
       : "";
-    if (!text) return extractive(question, chunks);
+    if (!text) return { ...extractive(question, chunks), confidence };
 
     return {
       answer: text,
       citations: toCitations(chunks),
       mode: "gemini",
+      confidence,
     };
   } catch {
-    return extractive(question, chunks);
+    return { ...extractive(question, chunks), confidence };
   }
 }

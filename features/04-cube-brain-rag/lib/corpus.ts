@@ -15,12 +15,26 @@ export type Chunk = {
   source: string;
 };
 
-export type Retrieved = Chunk & { score: number };
+/**
+ * `score` ranks results (TF-IDF). `coverage` (0–1) says how much of the
+ * question's informative vocabulary the chunk contains; lib/confidence.ts turns
+ * it into a match strength.
+ */
+export type Retrieved = Chunk & { score: number; coverage: number };
 
 const CHUNKS = (corpusData as { chunks: Chunk[] }).chunks;
 
 const STOPWORDS = new Set(
   "the a an and or of to for in on with how did do does we our us you your i it is are was were be been being this that these those what which who whom when where why can could should would about into from at by as".split(
+    " "
+  )
+);
+
+// Words that say what kind of question it is, not what it's about. Ignored
+// when measuring coverage (not when ranking), so a question isn't marked as a
+// poor match for containing "have", "projects", or "clients".
+const QUESTION_FILLER = new Set(
+  "have has had any all some built build work worked working done doing show find list give tell past previous before ever last year years semester semesters project projects client clients company companies cube team teams approached approach approaches help helped need want like example examples kind kinds type types thing things used use using make made get got one ones more most best good way ways".split(
     " "
   )
 );
@@ -41,6 +55,9 @@ function idf(term: string): number {
   return df === 0 ? 0 : Math.log((N + 1) / (df + 0.5));
 }
 
+// A word no chunk contains weighs as much as the rarest known word.
+const UNKNOWN_WEIGHT = Math.log((N + 1) / 1.5);
+
 export function corpusSize(): number {
   return N;
 }
@@ -49,6 +66,10 @@ export function corpusSize(): number {
 export function retrieve(query: string, k = 5): Retrieved[] {
   const qTerms = tokenize(query);
   if (qTerms.length === 0) return [];
+
+  const informative = [...new Set(qTerms)].filter((t) => !QUESTION_FILLER.has(t));
+  const weight = (t: string) => (DF.has(t) ? idf(t) : UNKNOWN_WEIGHT);
+  const totalWeight = informative.reduce((sum, t) => sum + weight(t), 0);
 
   const scored = CHUNKS.map((c) => {
     const bodyTokens = tokenize(c.text);
@@ -59,7 +80,16 @@ export function retrieve(query: string, k = 5): Retrieved[] {
 
     let score = 0;
     for (const qt of qTerms) score += (tf.get(qt) ?? 0) * idf(qt);
-    return { ...c, score: Math.round(score * 1000) / 1000 };
+
+    let matched = 0;
+    for (const t of informative) if (tf.has(t)) matched += idf(t);
+    const coverage = totalWeight > 0 ? matched / totalWeight : 0;
+
+    return {
+      ...c,
+      score: Math.round(score * 1000) / 1000,
+      coverage: Math.round(coverage * 100) / 100,
+    };
   });
 
   return scored

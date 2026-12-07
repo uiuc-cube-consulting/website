@@ -2,16 +2,59 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { Info, Send } from "lucide-react";
 import { BRAIN_QUESTION_LIMIT } from "../lib/limits";
 import { BrainMarkdown } from "./BrainMarkdown";
 import { sourceHref, visibleSources, type Citation } from "../lib/citations";
+import {
+  CONFIDENCE_TOOLTIP,
+  STRENGTH_LABEL,
+  type Confidence,
+  type Strength,
+} from "../lib/confidence";
+
+const STRENGTH_STYLE: Record<Strength, string> = {
+  strong: "border-emerald-600/30 bg-emerald-50 text-emerald-800",
+  partial: "border-[var(--gold)]/40 bg-[var(--gold)]/10 text-[var(--gold-deep)]",
+  weak: "border-[var(--border)] bg-white text-[var(--muted)]",
+};
+
+const LEVEL_DOT: Record<Confidence["level"], string> = {
+  well: "bg-emerald-600",
+  partial: "bg-[var(--gold)]",
+  weak: "bg-[var(--muted)]",
+};
+
+function StrengthBadge({ strength }: { strength: Strength }) {
+  return (
+    <span
+      className={`ml-1.5 inline-block rounded-full border px-1.5 py-px align-middle text-[10px] font-semibold leading-tight ${STRENGTH_STYLE[strength]}`}
+    >
+      {STRENGTH_LABEL[strength].replace(" match", "")}
+    </span>
+  );
+}
+
+function ConfidenceNote({ confidence }: { confidence: Confidence }) {
+  return (
+    <p
+      className="mt-3 flex items-center gap-1.5 text-[12px] text-[var(--muted)]"
+      title={CONFIDENCE_TOOLTIP}
+    >
+      <span aria-hidden className={`inline-block h-2 w-2 rounded-full ${LEVEL_DOT[confidence.level]}`} />
+      <span>{confidence.label}</span>
+      <Info size={12} aria-hidden className="shrink-0" />
+      <span className="sr-only">. {CONFIDENCE_TOOLTIP}</span>
+    </p>
+  );
+}
 
 type Msg = {
   role: "user" | "assistant";
   content: string;
   citations?: Citation[];
   mode?: string;
+  confidence?: Confidence;
 };
 
 const STARTERS = [
@@ -41,7 +84,13 @@ export function BrainChat() {
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || `Failed (${r.status})`);
-      setMessages((m) => [...m, { role: "assistant", content: data.answer, citations: data.citations, mode: data.mode }]);
+      setMessages((m) => [...m, {
+          role: "assistant",
+          content: data.answer,
+          citations: data.citations,
+          mode: data.mode,
+          confidence: data.confidence,
+        }]);
     } catch (e) {
       setMessages((m) => [...m, { role: "assistant", content: e instanceof Error ? e.message : "Something went wrong." }]);
     } finally {
@@ -96,6 +145,7 @@ export function BrainChat() {
                   // User messages and errors stay plain text.
                   <p className="whitespace-pre-wrap">{m.content}</p>
                 )}
+                {m.confidence && <ConfidenceNote confidence={m.confidence} />}
                 {m.citations && m.citations.length > 0 && (
                   <div className="mt-3 border-t border-[var(--border)] pt-2">
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">Sources</p>
@@ -110,6 +160,7 @@ export function BrainChat() {
                           >
                             {c.title}
                           </Link>
+                          {c.strength && <StrengthBadge strength={c.strength} />}
                         </li>
                       ))}
                     </ol>

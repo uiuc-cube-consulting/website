@@ -39,3 +39,56 @@ Questions are capped at 500 characters using `lib/limits.ts` in both the input
 and API. Invalid, blank or oversized questions return 400 before retrieval or
 generation; signed-out requests return 401. Route tests mock auth and generation,
 so validation never spends Gemini tokens.
+
+## Confidence
+
+Every answer carries a confidence label, and every source a match strength, so members
+can tell a question the library covers well from one it barely touches. They describe
+**how closely past projects match the question, not whether the answer is correct**
+(the tooltip in the chat says the same).
+
+**Coverage.** `retrieve()` (`lib/corpus.ts`) still ranks by TF-IDF, but a raw TF-IDF
+score grows with question length and term repetition, so it can't be compared across
+questions. Each result also gets a `coverage` from 0 to 1: the share of the question's
+informative words, weighted by IDF, that the project contains.
+- Generic question words (`have`, `projects`, `clients`, `built`, … in `QUESTION_FILLER`)
+  are left out, so "What app work have we done?" isn't marked down for "have".
+- A word no project contains still counts in the total, at the weight of the rarest
+  known word. That's what makes "esports tournament sponsorship deck", which shares
+  only "deck" with the library, a weak match.
+
+**Thresholds** (`lib/confidence.ts`):
+
+| Coverage | Source strength |
+|---|---|
+| ≥ 0.60 | Strong |
+| ≥ 0.35 | Partial |
+| below | Weak |
+
+The answer's level comes from its best source: any Strong source gives "Well covered by
+N past projects", otherwise any Partial gives "Partly covered by N…", where N counts
+sources at Partial or better. If nothing reaches Partial, the label is "Not much in the
+library on this" and **the model is not called**. Brain says it found nothing close,
+lists the nearest projects, and suggests rephrasing (`mode: "weak"`).
+
+**How they were picked.** Best-source coverage over the 112-chunk corpus:
+
+| Question | Best coverage | Result |
+|---|---|---|
+| 3D aircraft flight path simulation | 0.74 | Strong |
+| battery charge model prediction | 0.68 | Strong |
+| What software or app development work have we done? | 0.66 | Strong |
+| Show past social media / brand marketing projects. | 1.00 | Strong |
+| How have we approached market sizing for hardware clients? | 0.58 | Partial |
+| financial model for a solar company | 0.58 | Partial |
+| pricing strategy for restaurants | 0.52 | Partial |
+| how to grow a business | 0.36 | Partial |
+| drone delivery regulations | 0.33 | Weak |
+| consumer survey for a food brand | 0.27 | Weak |
+| esports tournament sponsorship deck | 0.21 | Weak |
+
+On-topic questions sat at 0.6 and above, and off-topic ones that share a word or two
+with the library sat at or below about 0.33. The Partial bar is set at the low end of
+that gap on purpose: a Weak result suppresses the model's answer, so a borderline
+question should still get one. Re-check the table when the corpus grows a lot; the
+calibration questions live in `__tests__/brain/confidence.test.ts`.
