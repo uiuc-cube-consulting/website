@@ -1,8 +1,8 @@
 "use client";
 
 import useEmblaCarousel from "embla-carousel-react";
+import { useEmblaScrollButtons } from "./useEmblaScrollButtons";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Brand } from "@/lib/content";
 
@@ -16,21 +16,7 @@ export function ClientCarousel({ items }: { items: readonly Brand[] }) {
     align: "start",
     dragFree: true,
   });
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
-
-  const onSelect = useCallback(() => {
-    if (!embla) return;
-    setCanPrev(embla.canScrollPrev());
-    setCanNext(embla.canScrollNext());
-  }, [embla]);
-
-  useEffect(() => {
-    if (!embla) return;
-    onSelect();
-    embla.on("select", onSelect);
-    embla.on("reInit", onSelect);
-  }, [embla, onSelect]);
+  const { canPrev, canNext } = useEmblaScrollButtons(embla);
 
   return (
     <div className="relative">

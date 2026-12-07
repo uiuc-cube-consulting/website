@@ -1,27 +1,13 @@
 "use client";
 
 import useEmblaCarousel from "embla-carousel-react";
+import { useEmblaScrollButtons } from "./useEmblaScrollButtons";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
 
 export function PhotoCarousel({ images }: { images: { src: string; alt: string }[] }) {
   const [emblaRef, embla] = useEmblaCarousel({ loop: true, align: "start" });
-  const [canPrev, setCanPrev] = useState(false);
-  const [canNext, setCanNext] = useState(false);
-
-  const onSelect = useCallback(() => {
-    if (!embla) return;
-    setCanPrev(embla.canScrollPrev());
-    setCanNext(embla.canScrollNext());
-  }, [embla]);
-
-  useEffect(() => {
-    if (!embla) return;
-    onSelect();
-    embla.on("select", onSelect);
-    embla.on("reInit", onSelect);
-  }, [embla, onSelect]);
+  const { canPrev, canNext } = useEmblaScrollButtons(embla);
 
   if (images.length === 0) return null;
 

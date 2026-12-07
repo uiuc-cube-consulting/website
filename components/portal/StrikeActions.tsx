@@ -244,6 +244,7 @@ export function StrikeActions({ strike, resolverMemberId }: Props) {
 
       {modal && (
         <EmailEditorModal
+          key={modal.action}
           title={
             modal.action === "approve"
               ? `Approve strike — ${memberName}`

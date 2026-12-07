@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { X, Pencil, Eye } from "lucide-react";
 import { RichTextEditor } from "@/components/portal/RichTextEditor";
 import { wrapInShell } from "@/lib/email/strikes";
@@ -43,19 +43,9 @@ export function EmailEditorModal({
   const [primaryView, setPrimaryView] = useState<ViewMode>("edit");
   const [secondaryView, setSecondaryView] = useState<ViewMode>("edit");
 
-  useEffect(() => {
-    setSubject(initialSubject);
-    setBody(initialBody);
-    setPrimaryView("edit");
-  }, [initialSubject, initialBody]);
-
-  useEffect(() => {
-    if (secondEmail) {
-      setSecondSubject(secondEmail.initialSubject);
-      setSecondBody(secondEmail.initialBody);
-      setSecondaryView("edit");
-    }
-  }, [secondEmail?.initialSubject, secondEmail?.initialBody]);
+  // State is seeded from the props once, at mount. Callers remount the modal
+  // (it is rendered conditionally, and keyed) to show different content, so
+  // a parent re-render never overwrites what the user has typed.
 
   function handleConfirm() {
     const primary: EmailPayload = { subject, body };

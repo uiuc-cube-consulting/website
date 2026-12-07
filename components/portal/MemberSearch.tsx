@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import { isSearchableQuery } from "@/lib/member-search";
 
 export type MemberOption = { id: string; name: string; email: string };
 
@@ -39,25 +40,28 @@ export function MemberSearch({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    if (selected) return;
+  // Cancel a pending search when the picker unmounts.
+  useEffect(() => () => {
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    if (!query.trim()) {
-      setResults([]);
-      setOpen(false);
-      return;
-    }
+  }, []);
+
+  // Debounced search, started from the input's change handler rather than an
+  // effect. `latestQuery` guards against an older, slower response overwriting
+  // the results for what the member has typed since.
+  const latestQuery = useRef("");
+  function scheduleSearch(next: string) {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    latestQuery.current = next;
+    if (!isSearchableQuery(next)) return;
     timeoutRef.current = setTimeout(async () => {
-      const res = await fetch(`/api/members/search?q=${encodeURIComponent(query)}`);
-      if (!res.ok) return;
+      const res = await fetch(`/api/members/search?q=${encodeURIComponent(next.trim())}`);
+      if (!res.ok || latestQuery.current !== next) return;
       const data = await res.json();
+      if (latestQuery.current !== next) return;
       setResults(data.members ?? []);
       setOpen(true);
     }, 300);
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, [query, selected]);
+  }
 
   function handleSelect(member: MemberOption) {
     if (clearOnSelect) {
@@ -73,15 +77,21 @@ export function MemberSearch({
   }
 
   function handleClear() {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    latestQuery.current = "";
     setSelected(null);
     setQuery("");
     setResults([]);
     setOpen(false);
   }
 
+  // A query too short to search shows nothing, whatever an earlier search found.
+  const searchable = isSearchableQuery(query) && !selected;
+  const shown = searchable ? results : [];
   const visibleResults = excludeIds?.length
-    ? results.filter((m) => !excludeIds.includes(m.id))
-    : results;
+    ? shown.filter((m) => !excludeIds.includes(m.id))
+    : shown;
+  const showList = open && searchable;
 
   return (
     <div ref={containerRef} className="relative w-full">
@@ -97,6 +107,7 @@ export function MemberSearch({
           onChange={(e) => {
             if (selected) handleClear();
             setQuery(e.target.value);
+            scheduleSearch(e.target.value);
           }}
           disabled={disabled}
           autoComplete="off"
@@ -114,7 +125,7 @@ export function MemberSearch({
         )}
       </div>
 
-      {open && visibleResults.length > 0 && (
+      {showList && visibleResults.length > 0 && (
         <ul className="absolute z-50 mt-1 w-full bg-white border border-[var(--border)] rounded-xl shadow-lg overflow-hidden">
           {visibleResults.map((m) => (
             <li key={m.id}>
@@ -131,7 +142,7 @@ export function MemberSearch({
         </ul>
       )}
 
-      {open && visibleResults.length === 0 && query.trim() && !selected && (
+      {showList && visibleResults.length === 0 && (
         <div className="absolute z-50 mt-1 w-full bg-white border border-[var(--border)] rounded-xl shadow-lg px-4 py-3 text-sm text-[var(--muted)]">
           No members found.
         </div>
