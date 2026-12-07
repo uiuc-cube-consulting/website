@@ -1,3 +1,4 @@
+import type { PlacementAction, PlacementBoardData, Placement, Publication } from "./placement";
 import { createServerClient } from "@/lib/supabase/server";
 import { EMPTY_PROFILE, type Member, type MatchingData, type Profile, type Cycle, type Project, type Preference, type PreferenceInput, type AdminAction } from "./model";
 
@@ -72,5 +73,38 @@ export async function savePreference(memberId: string, input: PreferenceInput) {
 }
 export async function manageMatching(memberId: string, action: AdminAction) {
   const { error } = await database().rpc("matching_manage", { actor: memberId, payload: action });
+  check(error);
+}
+
+// ── Placement board (#87) ────────────────────────────────────────────────────
+
+/**
+ * The exec placement board for one semester: the roster, the draft, and
+ * whether it was published. Callers must have checked exec; drafts are never
+ * served to anyone else. null when placements.sql hasn't run.
+ */
+export async function loadPlacements(cycleId: string): Promise<PlacementBoardData | null> {
+  const db = database();
+  const [members, placements, publication] = await Promise.all([
+    db.from("members").select(MEMBER_COLUMNS).order("full_name"),
+    db.from("matching_placements").select("member_id,project_id,seat").eq("cycle_id", cycleId),
+    db.from("matching_publications").select("cycle_id,cohort,starts_on,seats,published_at").eq("cycle_id", cycleId).maybeSingle(),
+  ]);
+  if ([placements.error, publication.error].some((e) => e && ["PGRST205", "42P01"].includes(e.code ?? ""))) return null;
+  [members.error, placements.error, publication.error].forEach(check);
+  return {
+    members: (members.data ?? []) as Member[],
+    placements: (placements.data ?? []) as Placement[],
+    publication: (publication.data ?? null) as Publication | null,
+  };
+}
+
+/** Save or publish. The database function rechecks exec and every publish rule. */
+export async function placeMembers(memberId: string, action: PlacementAction) {
+  const { error } = await database().rpc("matching_place", { actor: memberId, payload: action });
+  if (error?.code === "P0001") {
+    // These messages are written in placements.sql for people, and name no one.
+    throw new StoreError((error as { message?: string }).message ?? "That change could not be made.", 409);
+  }
   check(error);
 }

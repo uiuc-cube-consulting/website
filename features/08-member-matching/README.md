@@ -24,6 +24,39 @@ past cycles remain readable. Deadlines use `timestamptz`; the UI accepts and
 shows local time. Close is irreversible in the portal. An expired open cycle
 must be explicitly closed before the next is published.
 
+## Placement board
+
+The exec-only **Placements** tab turns preferences into teams.
+
+1. Run `features/08-member-matching/db/placements.sql` after this feature's
+   `schema.sql` and `features/05-accountability-tracker/db/schema.sql`.
+2. Drag people between project columns and Unplaced, or use each card's Team
+   and Seat menus (PM / SC / consultant). Each card shows which choice that
+   project was for the person, and their hours per week. Column counts turn
+   red over the planned size and amber under it.
+3. **Suggest** is optional and only changes the draft. It keeps everyone already
+   placed and fills the rest in rounds of 1st, then 2nd, then 3rd choices,
+   never past a team's size. Ties go to whoever submitted preferences first,
+   then alphabetical. People with no preferences or only full choices stay
+   Unplaced. The algorithm is explained on the board. No AI.
+4. **Save draft** stores it in `matching_placements` (exec only; one row per
+   member per semester). The summary strip shows the share placed on their
+   1st / 2nd / 3rd choice, how many are unplaced, and teams under or over size.
+5. **Publish** (preferences must be closed; save the draft first) takes a
+   cohort name and the Monday of Week 1. In one transaction
+   `matching_place` creates any missing `projects` rows for that cohort
+   (reusing a same-named one), inserts the `project_members` seats, and records
+   the publication in `matching_publications`. It changes nothing and refuses
+   if any placed member already holds a seat in that cohort, or a team is over
+   its planned size and exec didn't tick the override. A published semester's
+   board is read-only. The new teams then appear in `/portal/accountability`
+   and `/portal/projects`.
+
+Members never see the draft: reads and writes are exec-only in the API and
+again inside `matching_place`. `__tests__/matching/placements.test.sql` covers
+non-exec drafting and publishing, draft validation, atomic refusal, double
+seats, over-size overrides and frozen publications.
+
 ## Privacy and authorization
 
 - Full profiles and project preferences are private to their owner and exec.
@@ -41,8 +74,9 @@ must be explicitly closed before the next is published.
   enforces deadlines; cross-semester/duplicate projects are rejected without
   destroying a previous response.
 - Suggestions are transparent shared-interest tag matches, not AI inference.
-  Selecting a project does not reserve capacity, assign a team, or write to
-  accountability's existing `projects` / `project_members` tables.
+  Selecting a project does not reserve capacity or assign a team. Only an exec
+  publishing the placement board writes to accountability's `projects` /
+  `project_members` tables.
 
 Catalogs represent **candidate engagements**, not finalized accountability
 teams. Final placement remains a leadership decision. All non-exec roster

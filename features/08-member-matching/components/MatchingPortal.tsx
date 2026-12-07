@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronRight, Compass, GraduationCap, Heart, LockKeyhole, Plus, Sparkles, Users, X } from "lucide-react";
+import { PlacementBoard } from "./PlacementBoard";
 import { EMPTY_PROFILE, INTERESTS, accepting, profileCompletion, sharedInterests, type Cycle, type MatchingData, type Profile, type Project, type Preference } from "../lib/model";
 
 const inputClass = "mt-2 w-full rounded-xl border border-[var(--border)] bg-white px-4 py-3 text-sm outline-none focus:border-[var(--brand)] focus:ring-2 focus:ring-[var(--brand)]/10";
@@ -65,7 +66,7 @@ export function MatchingPortal({ endpoint = "/api/project-matching" }: { endpoin
       ].map(({ icon: Icon, label, value, detail }) => <div key={label} className="flex items-start gap-4 rounded-2xl border border-[var(--border)] bg-white p-5"><span className="rounded-xl bg-[var(--bg-cream)] p-3 text-[var(--brand)]"><Icon size={19} /></span><div><p className="text-xs text-[var(--muted)]">{label}</p><p className="mt-1 text-lg font-bold">{value}</p><p className="mt-1 text-xs text-[var(--muted)]">{detail}</p></div></div>)}
     </div>
     <nav aria-label="Profile sections" className="my-8 flex flex-wrap gap-2 border-b border-[var(--border)] pb-3">
-      {[["profile", "My profile"], ["projects", "Project preferences"], ...(exec ? [["review", "Matching workspace"]] : [])].map(([key, title]) => <button type="button" key={key} aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)} className={`rounded-full px-5 py-2.5 text-sm font-semibold ${tab === key ? "bg-[var(--bg-dark)] text-white" : "text-[var(--muted)] hover:bg-white"}`}>{title}</button>)}
+      {[["profile", "My profile"], ["projects", "Project preferences"], ...(exec ? [["review", "Matching workspace"], ["placements", "Placements"]] : [])].map(([key, title]) => <button type="button" key={key} aria-current={tab === key ? "page" : undefined} onClick={() => setTab(key)} className={`rounded-full px-5 py-2.5 text-sm font-semibold ${tab === key ? "bg-[var(--bg-dark)] text-white" : "text-[var(--muted)] hover:bg-white"}`}>{title}</button>)}
     </nav>
     {tab === "profile" && <ProfileForm profile={data.profile} onSave={async (profile) => { await request(endpoint, "PUT", profile); await load(); }} />}
     {tab !== "profile" && <>
@@ -77,6 +78,7 @@ export function MatchingPortal({ endpoint = "/api/project-matching" }: { endpoin
       </div>
       {tab === "projects" ? cycle ? <ProjectPreferences key={`${cycle.id}:${own?.updated_at ?? ""}`} cycle={cycle} projects={projects} profile={data.profile} preference={own}
         onSave={async (body) => { await request(endpoint, "POST", body); await load(); }} /> : <div className={cardClass}><Compass className="text-[var(--brand)]" /><h2 className="mt-4 text-2xl">Projects are on their way.</h2><p className="mt-2 text-[var(--muted)]">Complete your profile now. Your interests stay here until exec publish the next semester&rsquo;s catalog.</p></div>
+        : tab === "placements" ? (cycle ? <PlacementBoard key={cycle.id} cycle={cycle} projects={projects} preferences={data.preferences.filter((p) => p.cycle_id === cycle.id)} /> : <p className="text-sm text-[var(--muted)]">Create a semester first.</p>)
         : <ExecWorkspace data={data} cycle={cycle} projects={projects} onAction={async (action) => { await request(endpoint, "PATCH", action); const next = await load(); if ((action as { action?: string }).action === "create_cycle") setCycleId(next.cycles[0]?.id ?? ""); }} />}
     </>}
   </div>;
@@ -186,7 +188,7 @@ function ExecWorkspace({ data, cycle, projects, onAction }: { data: MatchingData
       && (!onlyMissing || !preferences.some((p) => p.member_id === m.id));
   });
   return <div className="space-y-6">
-    <div><p className="eyebrow">Exec / Semester setup & matching</p><h2 className="mt-2 text-2xl">Understand the people behind the preferences.</h2><p className="mt-2 text-sm text-[var(--muted)]">Create a draft, add project briefs, then publish. Profiles persist across semesters; preferences never carry over. No automatic assignments or roster changes.</p></div>
+    <div><p className="eyebrow">Exec / Semester setup & matching</p><h2 className="mt-2 text-2xl">Understand the people behind the preferences.</h2><p className="mt-2 text-sm text-[var(--muted)]">Create a draft, add project briefs, then publish. Profiles persist across semesters; preferences never carry over. Nothing here changes the roster; team placements are drafted and published on the Placements tab.</p></div>
     <Notice text={error} error /><Notice text={status} />
     <div className="grid items-start gap-6 lg:grid-cols-3">
       <form className={`${cardClass} space-y-4`} onSubmit={async (e) => { e.preventDefault(); if (await act({ action: "create_cycle", name, deadline: deadline ? new Date(deadline).toISOString() : null }, "Semester draft created. Add projects before publishing.")) { setName(""); setDeadline(""); } }}>
