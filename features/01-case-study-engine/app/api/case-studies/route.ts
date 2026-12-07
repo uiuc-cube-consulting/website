@@ -4,8 +4,8 @@ import {
   filterCaseStudies,
   getCaseStudies,
   getFacets,
-  type SortKey,
 } from "@/features/01-case-study-engine/lib/case-studies";
+import { parseFilters } from "@/features/01-case-study-engine/lib/url-filters";
 
 // Members-only JSON endpoint for the case-study library. Auth-gated (mirrors
 // app/api/points/route.ts) because the dataset includes real client names that
@@ -25,11 +25,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const sp = req.nextUrl.searchParams;
-  const query = sp.get("q") ?? "";
-  const areas = sp.getAll("area");
-  const term = sp.get("term") ?? "all";
-  const sort = (sp.get("sort") as SortKey) ?? "newest";
+  // Same parsing as the library page (lib/url-filters.ts), so a page URL and
+  // an API URL with the same parameters show the same results.
+  const { query, areas, term, sort } = parseFilters(req.nextUrl.searchParams);
 
   const all = getCaseStudies();
   const studies = filterCaseStudies(all, { query, areas, term, sort });

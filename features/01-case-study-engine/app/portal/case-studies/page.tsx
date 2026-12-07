@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { CaseStudyLibrary } from "@/features/01-case-study-engine/components/CaseStudyLibrary";
 import { getCaseStudies, getFacets } from "@/features/01-case-study-engine/lib/case-studies";
+import { filtersToQuery, parseFilters } from "@/features/01-case-study-engine/lib/url-filters";
 
 export const metadata: Metadata = {
   title: "Case Studies",
@@ -18,7 +19,11 @@ const RECENT_SEMESTERS = [
   { label: "Spring 2025", href: "https://drive.google.com/drive/folders/1OvTbCPgz3xvE3BXSVHoh-9ZugqXE37f5" },
 ];
 
-export default async function CaseStudiesPage() {
+export default async function CaseStudiesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   // Defense-in-depth: proxy.ts already gates /portal/*, but every portal page
   // re-checks the session (matches the dashboard + points patterns).
   const session = await auth();
@@ -26,6 +31,8 @@ export default async function CaseStudiesPage() {
 
   const studies = getCaseStudies();
   const facets = getFacets(studies);
+  // The view (search, filters, sort) comes from the URL, so links can share it.
+  const initialFilters = parseFilters(await searchParams);
 
   return (
     <div className="container-x py-10 md:py-14">
@@ -77,7 +84,15 @@ export default async function CaseStudiesPage() {
       <div className="mt-10">
         <p className="eyebrow">Full archive</p>
         <div className="mt-3">
-          <CaseStudyLibrary studies={studies} facets={facets} />
+          {/* Keyed by the view so following a link to a different view of this page
+              resets the library. Edits made on the page use replaceState, which
+              doesn't re-render this server component, so typing never remounts it. */}
+          <CaseStudyLibrary
+            key={filtersToQuery(initialFilters)}
+            studies={studies}
+            facets={facets}
+            initialFilters={initialFilters}
+          />
         </div>
       </div>
     </div>
