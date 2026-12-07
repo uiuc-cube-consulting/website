@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ProjectShowcase } from "@/components/ProjectShowcase";
 import { PageHero } from "@/components/PageHero";
-import { PROJECTS, CURRENT_TERM } from "@/lib/content";
+import { PROJECTS, CURRENT_TERM, PAGE_HEROES } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Projects",
@@ -13,8 +13,8 @@ export default function ProjectsPage() {
     <>
       <PageHero
         eyebrow={CURRENT_TERM}
-        title="Our Projects."
-        blurb="Every semester our teams partner with founders, operators, and engineering leaders to ship deliverables that move their business forward. Here&rsquo;s a snapshot of what we&rsquo;re building this term."
+        title={PAGE_HEROES.projects.title}
+        blurb={PAGE_HEROES.projects.blurb}
       />
 
       <section className="section-y bg-[var(--bg-cream)]/40">

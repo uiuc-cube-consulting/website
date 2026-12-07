@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CLIENT_LOGOS } from "@/lib/content";
+import { CLIENT_LOGOS, PAGE_HEROES } from "@/lib/content";
 import { ClientCarousel } from "@/components/ClientCarousel";
 import { EngagementProcess } from "@/components/EngagementProcess";
 import { ServicePractices } from "@/components/ServicePractices";
@@ -17,9 +17,9 @@ export default function ServicesPage() {
   return (
     <>
       <PageHero
-        eyebrow="What we do"
-        title="Clients and Services."
-        blurb="Over the past decade we&rsquo;ve delivered more than two hundred engagements across retail, healthcare, energy, robotics, and software. Three core practice areas anchor our work."
+        eyebrow={PAGE_HEROES.services.eyebrow}
+        title={PAGE_HEROES.services.title}
+        blurb={PAGE_HEROES.services.blurb}
       />
 
       <section className="bg-white">

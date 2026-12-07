@@ -6,7 +6,7 @@ import { PhotoCarousel } from "@/components/PhotoCarousel";
 import { PageHero } from "@/components/PageHero";
 import { CTABand } from "@/components/CTABand";
 import { TrackedAnchor } from "@/components/TrackedAnchor";
-import { FALL_RECRUITMENT, FAQS, SITE } from "@/lib/content";
+import { FALL_RECRUITMENT, FAQS, PAGE_HEROES, SITE } from "@/lib/content";
 
 export const metadata: Metadata = {
   title: "Join Us",
@@ -63,8 +63,8 @@ export default function JoinUsPage() {
     <>
       <PageHero
         eyebrow={`${FALL_RECRUITMENT.semester} Recruitment`}
-        title="Join the team."
-        blurb="We hire passionate students from every major. Apply if you love solving problems, designing creative solutions, and giving back to your community."
+        title={PAGE_HEROES.joinUs.title}
+        blurb={PAGE_HEROES.joinUs.blurb}
       >
         <div className="flex flex-wrap items-center gap-3">
           <TrackedAnchor

@@ -179,6 +179,29 @@ export type Project = {
 
 export const CURRENT_TERM = "Fall 2026";
 
+/**
+ * Hero copy for the pages people share. The page and its generated share image
+ * (opengraph-image.tsx next to it) both read from here, so they can't drift.
+ */
+export const PAGE_HEROES = {
+  projects: {
+    title: "Our Projects.",
+    blurb:
+      "Every semester our teams partner with founders, operators, and engineering leaders to ship deliverables that move their business forward. Here’s a snapshot of what we’re building this term.",
+  },
+  services: {
+    eyebrow: "What we do",
+    title: "Clients and Services.",
+    blurb:
+      "Over the past decade we’ve delivered more than two hundred engagements across retail, healthcare, energy, robotics, and software. Three core practice areas anchor our work.",
+  },
+  joinUs: {
+    title: "Join the team.",
+    blurb:
+      "We hire passionate students from every major. Apply if you love solving problems, designing creative solutions, and giving back to your community.",
+  },
+} as const;
+
 export const PROJECTS: Project[] = [
   {
     name: "Deloitte",
