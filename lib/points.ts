@@ -161,3 +161,44 @@ export function validateAward(delta: unknown, reason: unknown, category: unknown
   }
   return null;
 }
+
+export type Standing = {
+  rank: number;
+  points: number;
+  categories: CategoryTotals;
+  uncategorized: number;
+  /** Everyone on the board. */
+  boardSize: number;
+  /** Other members on exactly the same points (sharing the rank). */
+  tiedWith: number;
+  /**
+   * The nearest score above this one: what it takes to move up. Null at the top
+   * (including an all-zero board, where everyone shares first).
+   */
+  next: { rank: number; points: number; gap: number } | null;
+};
+
+/**
+ * One member's place on the board, using the same ranking as the leaderboard
+ * (withRanks). Null when the member isn't on it (exec, or not on the roster).
+ */
+export function standingFor(rows: StandingsRow[], memberId: string): Standing | null {
+  const ranked = withRanks(rows);
+  const me = ranked.find((r) => r.member_id === memberId);
+  if (!me) return null;
+
+  // Rows are sorted by points descending, so the last row with more points is
+  // the closest one above.
+  const above = ranked.filter((r) => r.points > me.points);
+  const nearest = above[above.length - 1];
+
+  return {
+    rank: me.rank,
+    points: me.points,
+    categories: me.categories,
+    uncategorized: me.uncategorized,
+    boardSize: ranked.length,
+    tiedWith: ranked.filter((r) => r.points === me.points).length - 1,
+    next: nearest ? { rank: nearest.rank, points: nearest.points, gap: nearest.points - me.points } : null,
+  };
+}

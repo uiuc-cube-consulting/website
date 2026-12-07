@@ -5,9 +5,11 @@ import { CalendarDays, Trophy, FolderOpen, Mail, Camera, ClipboardCheck, Compass
 import { CalendarEmbed } from "@/components/portal/CalendarEmbed";
 import { PointsLookup } from "@/components/portal/PointsLookup";
 import { PointSubmissions } from "@/components/portal/PointSubmissions";
+import { YourStandingCard } from "@/components/portal/YourStandingCard";
 import { ResourcesGrid } from "@/components/portal/ResourcesGrid";
 import { PORTAL_RESOURCES, SITE } from "@/lib/content";
 import { canSubmitPoints } from "@/lib/point-catalog";
+import { isOnBoard } from "@/lib/points";
 import { countPendingSubmissions } from "@/lib/point-submissions-store";
 import { AnonymousNoteDialog } from "@/features/06-portal-feedback/components/AnonymousNoteDialog";
 import { anonymousRecipients } from "@/features/06-portal-feedback/lib/anonymous-email";
@@ -81,6 +83,10 @@ export default async function PortalDashboard() {
           Signed in as <span className="font-medium text-[var(--bg-dark)]">{session.user.email}</span>
         </p>
       </div>
+
+      {/* Members on the points board see their own standing first. Exec aren't
+          on the board; their slot is the review queue further down. */}
+      {!isExec && isOnBoard(session.user.role) && <YourStandingCard />}
 
       <nav aria-label="Quick links" className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {quickLinks.map((q) => {
