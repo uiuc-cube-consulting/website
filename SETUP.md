@@ -69,6 +69,12 @@ itself hides the pool from non-exec while recruiting is closed. Finer permission
 (scoring, decisions, final round) are enforced inside the API routes
 (`features/03-recruitment-ats/lib/access.ts`).
 
+The role lives in the session token, which re-reads the `members` row at sign-in and
+then at most every 5 minutes (`ROLE_REFRESH_MS` in `lib/auth/member-claims.ts`). A role
+change applies within that window without signing out, and deleting someone's
+`members` row ends their session within it. If Supabase is unreachable, members keep
+their last known role and the check retries a minute later.
+
 ## 3. Environment variables
 
 Put these in `.env.local` for local development **and** in the Vercel project for

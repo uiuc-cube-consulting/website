@@ -2,6 +2,7 @@ import NextAuth from "next-auth";
 import type { NextAuthConfig } from "next-auth";
 import Google from "next-auth/providers/google";
 import { createServerClient } from "@/lib/supabase/server";
+import { refreshMemberClaims, type MemberLookup } from "@/lib/auth/member-claims";
 
 declare module "next-auth" {
   interface Session {
@@ -15,6 +16,17 @@ declare module "next-auth" {
     };
   }
 }
+
+const lookupMember: MemberLookup = async (email) => {
+  const supabase = createServerClient();
+  const { data, error } = await supabase
+    .from("members")
+    .select("id, role, cohort")
+    .eq("email", email)
+    .maybeSingle();
+  if (error) return { row: null, failed: true };
+  return { row: data ?? null, failed: false };
+};
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   providers: [Google],
@@ -38,26 +50,10 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       return true;
     },
     async jwt({ token, trigger }) {
-      // Only re-fetch from DB on initial sign-in or explicit refresh
-      if (trigger === "signIn" || trigger === "update") {
-        const email = token.email?.toLowerCase();
-
-        if (email) {
-          const supabase = createServerClient();
-          const { data } = await supabase
-            .from("members")
-            .select("id, role, cohort")
-            .eq("email", email)
-            .single();
-
-          if (data) {
-            token.memberId = data.id;
-            token.role = data.role;
-            token.cohort = data.cohort;
-          }
-        }
-      }
-      return token;
+      // Re-reads the member row at sign-in and then at most every
+      // ROLE_REFRESH_MS (5 minutes), so role changes and removals apply without
+      // signing out. Returning null ends the session. See lib/auth/member-claims.ts.
+      return refreshMemberClaims(token, { trigger, lookup: lookupMember });
     },
     async session({ session, token }) {
       session.user.email = session.user.email.toLowerCase();
