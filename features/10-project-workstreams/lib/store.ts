@@ -1,8 +1,10 @@
 import { createServerClient } from "@/lib/supabase/server";
-import { WorkError, canManage, type Project, type Board, type Action, type Teammate, type Workstream, type WorkItem, type MyWorkItem, type Status } from "./model";
+import { WorkError, canManage, type Project, type Board, type Action, type Teammate, type Workstream, type WorkItem, type MyWorkItem, type Status, type Discussion, type Comment, type WorkEvent } from "./model";
 export type Actor = { id: string; role: string };
 export const TASK_COLUMNS="id,project_id,workstream_id,title,description,assignee_id,due_on,status,deliverable_url,updated_at";
 export const UNDEFINED_COLUMN="42703";
+/** Tables (PGRST205/42P01) and functions this feature adds; missing means the migration hasn't run. */
+const MISSING=["PGRST205","PGRST202","42P01","42883"];
 export function db() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new WorkError("Project workspaces are not configured yet.",503);
   return createServerClient();
@@ -47,19 +49,23 @@ export async function loadBoard(actor: Actor, projectId: string): Promise<Board>
   const archive_available=withArchive.error?.code!==UNDEFINED_COLUMN;
   const tasks=archive_available?withArchive:await readTasks(TASK_COLUMNS);
   [team.error,streams.error,tasks.error].forEach(check);
+  // Comment counts for the cards. The table arrives with comments-and-history.sql.
+  const comments=await client.from("project_work_comments").select("item_id").eq("project_id",projectId);
+  const discussion_available=!(comments.error&&MISSING.includes(comments.error.code??""));
+  if(discussion_available)check(comments.error);
+  const comment_counts:Record<string,number>={};
+  for(const c of comments.data??[])comment_counts[c.item_id as string]=(comment_counts[c.item_id as string]??0)+1;
   const members=(team.data??[]).map((m)=>({
     member_id:m.member_id,seat:m.seat,
     full_name:(m.members as unknown as {full_name:string|null}|null)?.full_name??"CUBE member",
   })) as Teammate[];
   return {project,member_id:actor.id,can_manage:project.active&&canManage(actor.role,members.find((m)=>m.member_id===actor.id)?.seat??null),
-    members,workstreams:(streams.data??[]) as Workstream[],tasks:(tasks.data??[]) as unknown as WorkItem[],archive_available};
+    members,workstreams:(streams.data??[]) as Workstream[],tasks:(tasks.data??[]) as unknown as WorkItem[],archive_available,comment_counts,discussion_available};
 }
 export async function mutateWork(actor: Actor, action: Action) {
   const {error}=await db().rpc("project_work_mutate",{actor:actor.id,payload:action});check(error);
 }
 
-/** Tables (PGRST205/42P01) and functions this feature adds; missing means the migration hasn't run. */
-const MISSING=["PGRST205","PGRST202","42P01","42883"];
 
 /**
  * Open deliverables assigned to `actor` on active projects where they hold a
@@ -100,4 +106,27 @@ export async function listMyWork(actor: Actor): Promise<MyWorkItem[]|null> {
   }
   return rows.map((r)=>({id:r.id,title:r.title,status:r.status,due_on:r.due_on,project_id:r.project_id,
     project_name:names.get(r.project_id)??"Project",workstream:r.workstream_id?streams.get(r.workstream_id)??null:null}));
+}
+
+/**
+ * Comments and history for one deliverable. Scoped like loadBoard: the
+ * project must be one the actor can see, and the item must belong to it.
+ */
+export async function loadDiscussion(actor: Actor, projectId: string, taskId: string): Promise<Discussion> {
+  const project=(await listProjects(actor)).find((p)=>p.id===projectId);
+  if(!project)throw new WorkError("Project not found.",404);
+  const client=db();
+  const item=await client.from("project_work_items").select("id").eq("id",taskId).eq("project_id",projectId).maybeSingle();
+  check(item.error);
+  if(!item.data)throw new WorkError("Work item not found.",404);
+  const [comments,events]=await Promise.all([
+    client.from("project_work_comments").select("id,author_id,body,created_at,members(full_name)").eq("item_id",taskId).eq("project_id",projectId).order("created_at"),
+    client.from("project_work_events").select("id,actor_id,kind,from_value,to_value,created_at,members(full_name)").eq("item_id",taskId).eq("project_id",projectId).order("created_at"),
+  ]);
+  [comments.error,events.error].forEach(check);
+  const nameOf=(m:unknown)=>(m as {full_name:string|null}|null)?.full_name??"Former team member";
+  return {
+    comments:(comments.data??[]).map(({members,...c})=>({...c,author_name:nameOf(members)})) as Comment[],
+    events:(events.data??[]).map(({members,...e})=>({...e,actor_name:nameOf(members)})) as WorkEvent[],
+  };
 }

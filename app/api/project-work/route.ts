@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import { UUID, WorkError, identifier, parseAction } from "@/features/10-project-workstreams/lib/model";
-import { liveActor, listProjects, loadBoard, mutateWork } from "@/features/10-project-workstreams/lib/store";
+import { liveActor, listProjects, loadBoard, loadDiscussion, mutateWork } from "@/features/10-project-workstreams/lib/store";
 export const dynamic="force-dynamic";
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
 async function actor(){
@@ -13,7 +13,9 @@ function fail(e:unknown){return e instanceof WorkError?json({error:e.message},e.
 export async function GET(request:Request){
   try{
     const viewer=await actor();if(!viewer)return json({error:"Sign in as a current member."},401);
-    const project=new URL(request.url).searchParams.get("project");
+    const params=new URL(request.url).searchParams;
+    const project=params.get("project"),task=params.get("task");
+    if(project&&task)return json(await loadDiscussion(viewer,identifier(project),identifier(task)));
     return json(project?await loadBoard(viewer,identifier(project)):{projects:await listProjects(viewer)});
   }catch(e){return fail(e);}
 }

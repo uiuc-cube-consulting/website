@@ -8,7 +8,10 @@ accountability project teams. It does not read or expose accountability ratings.
 Apply `db/schema.sql`, `features/05-accountability-tracker/db/schema.sql`, then
 `features/10-project-workstreams/db/schema.sql`, then
 `features/10-project-workstreams/db/archive-and-workstreams.sql`, then
-`features/10-project-workstreams/db/reminders.sql` (deadline reminders). Existing `projects` and
+`features/10-project-workstreams/db/reminders.sql` (deadline reminders), then
+`features/10-project-workstreams/db/comments-and-history.sql`. The last one
+redefines `project_work_mutate` and must come after
+`archive-and-workstreams.sql`. Existing `projects` and
 `project_members` rosters are reused; a matching preference is **not** a project
 seat. The migration is additive/idempotent and seeds no actual tasks.
 
@@ -44,6 +47,21 @@ seat on, overdue first, then by deadline, then undated. Done and archived items
 are left out. Each links to `/portal/projects?project=<id>&mine=1`, which opens
 that board with My work on. The card hides itself when these tables don't
 exist yet, and exec only see it when something is assigned to them.
+
+## Comments and history
+
+Every card has a **Discussion** button with its comment count. It opens the
+deliverable's success criteria, its comments, and its history. Anyone seated
+on the project (and exec) can read and comment. Authors delete their own
+comments; PM/SC seats delete any on their project. Archived deliverables and
+archived projects take no comments.
+
+History (`project_work_events`) is written by `project_work_mutate` in the
+same transaction as the change, never by the client: created, status, assignee,
+deadline, deliverable link, workstream (stored by title, so it still reads
+after a workstream is removed), title/criteria edits, archive and restore.
+History starts when `comments-and-history.sql` is run; earlier changes aren't
+reconstructed. Until then the Discussion button is hidden.
 
 ## Deadline reminders
 
@@ -90,7 +108,7 @@ an unavailable state, never a fake saved item.
 
 Run `npx tsc --noEmit`, targeted ESLint and `npm test -- --runInBand`.
 `__tests__/project-work/schema.test.sql`, `archive-and-workstreams.test.sql` and
-`reminders.test.sql`
+`reminders.test.sql` and `comments-and-history.test.sql`
 are for a **disposable** test database only after the schemas above. They check
 project-seat authority, other-team rejection, assignment scope, member-owned
 progress, stale edits, archived projects, archive/restore and workstream edits,

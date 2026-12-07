@@ -1,6 +1,6 @@
 let mockSession:{user:{memberId?:string;role?:string}}|null;
 jest.mock("@/auth",()=>({auth:jest.fn(async()=>mockSession)}));
-jest.mock("@/features/10-project-workstreams/lib/store",()=>({liveActor:jest.fn(),listProjects:jest.fn(),loadBoard:jest.fn(),mutateWork:jest.fn()}));
+jest.mock("@/features/10-project-workstreams/lib/store",()=>({liveActor:jest.fn(),listProjects:jest.fn(),loadBoard:jest.fn(),loadDiscussion:jest.fn(),mutateWork:jest.fn()}));
 import {GET,POST} from "@/app/api/project-work/route";
 import * as store from "@/features/10-project-workstreams/lib/store";
 import {WorkError} from "@/features/10-project-workstreams/lib/model";
@@ -45,4 +45,18 @@ it("reports conflict for stale updates and does not leak raw SQL",async()=>{
   expect((await POST(req(valid))).status).toBe(409);
   (store.mutateWork as jest.Mock).mockRejectedValue(new Error("database secret details"));
   const res=await POST(req(valid));expect(res.status).toBe(503);expect(JSON.stringify(await res.json())).not.toContain("secret");
+});
+
+it("serves a discussion for project+task, scoped through the live actor",async()=>{
+  (store.loadDiscussion as jest.Mock).mockResolvedValue({comments:[],events:[]});
+  const res=await GET(new Request(`https://cube.test/api/project-work?project=${OTHER}&task=${ID}`));
+  expect(res.status).toBe(200);
+  expect(store.loadDiscussion).toHaveBeenCalledWith({id:ID,role:"member"},OTHER,ID);
+  expect((await GET(new Request(`https://cube.test/api/project-work?project=${OTHER}&task=nope`))).status).toBe(400);
+});
+it("posts comments through the same checked mutation path",async()=>{
+  const comment={action:"comment",project_id:OTHER,task_id:ID,body:"Second source?"};
+  expect((await POST(req({...comment,actor:OTHER}))).status).toBe(200);
+  expect(store.mutateWork).toHaveBeenCalledWith({id:ID,role:"member"},comment);
+  expect((await POST(req(comment,"https://evil.test"))).status).toBe(403);
 });
