@@ -104,7 +104,7 @@ NextAuth reads the `AUTH_*` vars automatically, so they won't show up in a grep 
 |---|---|
 | `EMAIL_USER`, `EMAIL_PASS` | Outgoing email (`lib/email/send.ts`, Gmail via nodemailer). `EMAIL_PASS` is a Gmail **app password**. Used by strike notices, accountability reminders, and anonymous notes |
 | `GOOGLE_SERVICE_ACCOUNT_JSON`, `CALENDAR_ID` | Dashboard calendar (`lib/calendar.ts`). Share the calendar with the service account's `client_email`. The same service account is used for Drive/Sheets in recruiting and the pipeline |
-| `NEXT_PUBLIC_FORMSPREE_ID` | Public contact form. Without it the form simulates a submission |
+| `CONTACT_NOTIFY_EMAIL` | Optional. Where contact-form inquiries are emailed (default: the club address). The form saves to the pipeline board and emails via `EMAIL_USER`/`EMAIL_PASS`; Formspree is no longer used |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | CUBE Brain synthesized answers. Without a key it returns extractive answers |
 | `FEEDBACK_GITHUB_TOKEN`, `FEEDBACK_GITHUB_REPO`, `FEEDBACK_GITHUB_ASSIGNEE`, `FEEDBACK_RATE_LIMIT` | Feedback widget → GitHub issues |
 | `ANONYMOUS_REPORT_RECIPIENTS`, `ANONYMOUS_REPORT_SALT`, `ANONYMOUS_REPORT_RATE_LIMIT` | Anonymous notes to exec |

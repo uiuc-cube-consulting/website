@@ -4,21 +4,14 @@
 
 import { createServerClient } from "@/lib/supabase/server";
 import { fetchPipeline } from "./source";
-import { DEMO_PIPELINE, normalizeStage, type Lead, type SourceKind, type StageKey } from "./pipeline";
+import { inboundRow, inboundUpdate, type Contact } from "./inbound";
+import { DEMO_PIPELINE, leadKey, normalizeStage, type Lead, type SourceKind, type StageKey } from "./pipeline";
 
 function db() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) return null;
   return createServerClient();
 }
 
-function slug(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-}
-function leadKey(l: { email?: string; company?: string; name?: string }): string {
-  const email = (l.email ?? "").trim().toLowerCase();
-  if (email) return email;
-  return slug(`${l.company ?? ""}-${l.name ?? ""}`) || "lead";
-}
 
 type Row = {
   id: string;
@@ -160,4 +153,33 @@ export async function importFromSheet(): Promise<ImportResult> {
     if (error) return { ok: false, error: error.message };
   }
   return { ok: true, inserted: toInsert.length, updated, source };
+}
+
+export type InboundResult = { stored: boolean; repeat?: boolean; error?: string };
+
+/**
+ * Save a contact-form submission as a pipeline card, or add it to the card
+ * that already has this lead_key. Never throws: the route still emails the
+ * board when this fails or Supabase isn't configured.
+ */
+export async function saveInbound(contact: Contact, now = new Date(), retried = false): Promise<InboundResult> {
+  const sb = db();
+  if (!sb) return { stored: false };
+  const row = inboundRow(contact, now);
+  try {
+    const { data: existing, error } = await sb.from("pipeline_leads").select("id,notes,custom,company").eq("lead_key", row.lead_key).maybeSingle();
+    if (error) return { stored: false, error: error.message };
+    if (existing) {
+      const { error: upErr } = await sb.from("pipeline_leads").update(inboundUpdate(existing, contact, now)).eq("id", existing.id);
+      return upErr ? { stored: false, error: upErr.message } : { stored: true, repeat: true };
+    }
+    const { error: inErr } = await sb.from("pipeline_leads").insert(row);
+    if (inErr?.code === "23505" && !retried) {
+      // Two submissions raced on the same key: add this one to the card the other made.
+      return saveInbound(contact, now, true);
+    }
+    return inErr ? { stored: false, error: inErr.message } : { stored: true, repeat: false };
+  } catch (e) {
+    return { stored: false, error: e instanceof Error ? e.message : "unknown error" };
+  }
 }

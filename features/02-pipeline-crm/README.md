@@ -6,8 +6,8 @@ and delivery (the club): leadership gets one view of every prospect from cold le
 testimonial, with funnel metrics, instead of the bot's work disappearing into a Sheet at the
 hot-lead hand-off.
 
-This is the **read path (phase 1)** — a live, filterable board + metrics. Drag-to-restage
-write-back and the inbound intake on-ramp are scoped as phase 2 in SPEC.md.
+Started as the read path (phase 1). The inbound intake on-ramp from SPEC.md
+phase 2 is now built; see "Inbound from the contact form" below.
 
 ```
 02-pipeline-crm/
@@ -15,8 +15,9 @@ write-back and the inbound intake on-ramp are scoped as phase 2 in SPEC.md.
   SPEC.md              scope, data model, stack decisions, task breakdown, metrics
   INTEGRATION.md       every file this touches outside the folder + how to remove it
   lib/
-    pipeline.ts        PURE: stages, Lead type, metrics, access helper, demo data
-                       (safe to import from client components)
+    pipeline.ts        PURE: stages, Lead type, metrics, access helper, demo data,
+                       leadKey (safe to import from client components)
+    inbound.ts         PURE: contact-form validation, card row/update, board email
     source.ts          SERVER-ONLY: Google Sheets reader (service-account → API-key → demo)
   components/
     PipelineBoard.tsx  client board: metrics + filters + Kanban (fetches /api/pipeline)
@@ -26,6 +27,28 @@ write-back and the inbound intake on-ramp are scoped as phase 2 in SPEC.md.
     portal/pipeline/page.tsx   the members-only page (auth-gated)
     api/pipeline/route.ts      auth-gated feed (exec-board only, via session.user.role)
 ```
+
+## Inbound from the contact form
+
+`/contact` posts to `POST /api/contact` (public). Each submission:
+
+- is validated (allowlisted fields, length caps, the `company_website` honeypot
+  from the apply form; a honeypot hit gets a quiet 200 and nothing is saved);
+- becomes a `pipeline_leads` card with `source = 'inbound'`, `stage =
+  'prospect'`, the message in `notes`, and the optional answers (what they
+  need, timeline) in `custom`. It's keyed with the same `leadKey` rule as the
+  sheet sync, so someone who writes twice, or a lead outreach already
+  reached, gets the message appended to their existing card. Stage, owner and
+  source are left alone;
+- is emailed to the board right away (`CONTACT_NOTIFY_EMAIL`, else the club
+  address), with Reply-To set to the sender and a link to the board.
+
+If Supabase isn't configured or the save fails, the email still goes and the
+visitor sees success. Only when both fail do they get an error with the club
+address. Inbound cards carry the violet "inbound" badge, appear in the source
+filter, and count in win-rate-by-source. No new SQL is needed. Formspree is no
+longer used: the route covers its job, and a second path would only split
+where inquiries land.
 
 ## Run it
 

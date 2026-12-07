@@ -14,15 +14,18 @@ type SendEmailOptions = {
   html: string;
   /** Plain-text alternative, for clients that don't render HTML. */
   text?: string;
+  /** Where replies go, e.g. the person who filled in a form. */
+  replyTo?: string;
 };
 
-export async function sendEmail({ to, subject, html, text }: SendEmailOptions) {
+export async function sendEmail({ to, subject, html, text, replyTo }: SendEmailOptions) {
   const result = await transporter.sendMail({
     from: `CUBE Consulting <${process.env.EMAIL_USER}>`,
     to: Array.isArray(to) ? to.join(", ") : to,
     subject,
     html,
     ...(text ? { text } : {}),
+    ...(replyTo ? { replyTo } : {}),
   });
   return result;
 }

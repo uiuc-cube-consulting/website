@@ -227,3 +227,18 @@ export const DEMO_PIPELINE: Lead[] = [
   { id: "solstice-13", name: "Ethan Wright", company: "Solstice Retail", industry: "Retail", source: "prospects", stage: "prospect", owner: "Outreach bot" },
   { id: "vantage-14", name: "Grace Kim", company: "Vantage Media", industry: "Media", source: "apollo", stage: "contacted", owner: "Outreach bot", lastContacted: "2026-06-17", contactedAt: "2026-06-17" },
 ];
+
+function slug(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/**
+ * The dedupe key for pipeline_leads.lead_key: the lowercased email, else a slug
+ * of company and name. The sheet sync and the contact form both use it, so a
+ * person reached by outreach who later writes in lands on the same card.
+ */
+export function leadKey(l: { email?: string; company?: string; name?: string }): string {
+  const email = (l.email ?? "").trim().toLowerCase();
+  if (email) return email;
+  return slug(`${l.company ?? ""}-${l.name ?? ""}`) || "lead";
+}
