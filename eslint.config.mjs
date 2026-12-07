@@ -19,6 +19,14 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // CommonJS files (e.g. .github/scripts, run by actions/github-script) load
+  // modules with require(); that's correct there, not a style slip.
+  {
+    files: ["**/*.cjs"],
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
