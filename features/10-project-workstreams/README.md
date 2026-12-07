@@ -37,6 +37,13 @@ Leaders can **rename or remove a workstream**: removing one moves its items to
 General and deletes no work. Until `archive-and-workstreams.sql` has run, the
 board still loads and these controls are hidden.
 
+The portal home has a **My work** card (`GET /api/project-work/mine`): the
+signed-in member's open deliverables across every active project they hold a
+seat on, overdue first, then by deadline, then undated. Done and archived items
+are left out. Each links to `/portal/projects?project=<id>&mine=1`, which opens
+that board with My work on. The card hides itself when these tables don't
+exist yet, and exec only see it when something is assigned to them.
+
 Existing document/provider sharing rules still apply to linked deliverables.
 No files are uploaded, no messages are sent, no final assignments or ratings
 are changed, and no notifications are implied by changing a status.

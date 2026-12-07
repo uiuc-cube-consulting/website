@@ -6,6 +6,7 @@ import { CalendarEmbed } from "@/components/portal/CalendarEmbed";
 import { PointsLookup } from "@/components/portal/PointsLookup";
 import { PointSubmissions } from "@/components/portal/PointSubmissions";
 import { YourStandingCard } from "@/components/portal/YourStandingCard";
+import { MyWorkCard } from "@/components/portal/MyWorkCard";
 import { ResourcesGrid } from "@/components/portal/ResourcesGrid";
 import { PORTAL_RESOURCES, SITE } from "@/lib/content";
 import { canSubmitPoints } from "@/lib/point-catalog";
@@ -87,6 +88,10 @@ export default async function PortalDashboard() {
       {/* Members on the points board see their own standing first. Exec aren't
           on the board; their slot is the review queue further down. */}
       {!isExec && isOnBoard(session.user.role) && <YourStandingCard />}
+
+      {/* Deliverables assigned to you on every active project. Hidden until
+          feature 10's tables exist; exec see it only when something is theirs. */}
+      <MyWorkCard hideWhenEmpty={isExec} />
 
       <nav aria-label="Quick links" className="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {quickLinks.map((q) => {

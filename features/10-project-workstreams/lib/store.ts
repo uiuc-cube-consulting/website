@@ -1,5 +1,5 @@
 import { createServerClient } from "@/lib/supabase/server";
-import { WorkError, canManage, type Project, type Board, type Action, type Teammate, type Workstream, type WorkItem } from "./model";
+import { WorkError, canManage, type Project, type Board, type Action, type Teammate, type Workstream, type WorkItem, type MyWorkItem, type Status } from "./model";
 export type Actor = { id: string; role: string };
 const TASK_COLUMNS="id,project_id,workstream_id,title,description,assignee_id,due_on,status,deliverable_url,updated_at";
 const UNDEFINED_COLUMN="42703";
@@ -56,4 +56,48 @@ export async function loadBoard(actor: Actor, projectId: string): Promise<Board>
 }
 export async function mutateWork(actor: Actor, action: Action) {
   const {error}=await db().rpc("project_work_mutate",{actor:actor.id,payload:action});check(error);
+}
+
+/** Tables (PGRST205/42P01) and functions this feature adds; missing means the migration hasn't run. */
+const MISSING=["PGRST205","PGRST202","42P01","42883"];
+
+/**
+ * Open deliverables assigned to `actor` on active projects where they hold a
+ * seat right now. Done and archived items are left out. Returns null when the
+ * feature-10 tables don't exist yet, so the portal home can hide the card
+ * rather than show an error.
+ *
+ * Scoped to the actor's own seats and own assignments: never another
+ * member's items, and never a project they've since left.
+ */
+export async function listMyWork(actor: Actor): Promise<MyWorkItem[]|null> {
+  const client=db();
+  const seats=await client.from("project_members").select("project_id").eq("member_id",actor.id);
+  check(seats.error);
+  const seated=(seats.data??[]).map((s)=>s.project_id as string);
+  if(!seated.length)return [];
+  const projects=await client.from("projects").select("id,name").in("id",seated).eq("active",true);
+  check(projects.error);
+  const names=new Map((projects.data??[]).map((p)=>[p.id as string,p.name as string]));
+  if(!names.size)return [];
+  const read=(columns:string,archive:boolean)=>{
+    let q=client.from("project_work_items").select(columns).eq("assignee_id",actor.id).in("project_id",[...names.keys()]).neq("status","done");
+    if(archive)q=q.is("archived_at",null);
+    return q;
+  };
+  let items=await read(`id,title,status,due_on,project_id,workstream_id`,true);
+  // Before db/archive-and-workstreams.sql there is no archived_at column, and so nothing archived.
+  if(items.error?.code===UNDEFINED_COLUMN)items=await read(`id,title,status,due_on,project_id,workstream_id`,false);
+  if(items.error&&MISSING.includes(items.error.code??""))return null;
+  check(items.error);
+  const rows=(items.data??[]) as unknown as {id:string;title:string;status:Status;due_on:string|null;project_id:string;workstream_id:string|null}[];
+  const streamIds=[...new Set(rows.map((r)=>r.workstream_id).filter((id):id is string=>Boolean(id)))];
+  const streams=new Map<string,string>();
+  if(streamIds.length){
+    const result=await client.from("project_workstreams").select("id,title").in("id",streamIds);
+    check(result.error);
+    for(const w of result.data??[])streams.set(w.id as string,w.title as string);
+  }
+  return rows.map((r)=>({id:r.id,title:r.title,status:r.status,due_on:r.due_on,project_id:r.project_id,
+    project_name:names.get(r.project_id)??"Project",workstream:r.workstream_id?streams.get(r.workstream_id)??null:null}));
 }

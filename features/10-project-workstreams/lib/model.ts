@@ -77,6 +77,32 @@ export function canManage(role: string, seat: string | null): boolean {
   return role === "exec" || seat === "project_manager" || seat === "senior_consultant";
 }
 /** Deadline is a calendar date; not a midnight-UTC timestamp. */
-export function overdue(task: WorkItem, today: string): boolean {
+export function overdue(task: Pick<WorkItem, "due_on" | "status">, today: string): boolean {
   return Boolean(task.due_on && task.due_on < today && task.status !== "done");
+}
+
+/** Today's calendar date in Central time (YYYY-MM-DD), the date the board's overdue rule uses. */
+export function centralToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** One open deliverable assigned to the signed-in member, for the "My work" card on the portal home. */
+export type MyWorkItem = {
+  id: string; title: string; status: Status; due_on: string | null;
+  project_id: string; project_name: string; workstream: string | null;
+};
+
+/** Overdue first (oldest deadline first), then by deadline, then undated; ties by project, then title. */
+export function sortMyWork<T extends { title: string; due_on: string | null; status: Status; project_name: string }>(items: T[], today: string): T[] {
+  const late = (i: T) => overdue(i, today);
+  return [...items].sort((a, b) =>
+    Number(late(b)) - Number(late(a)) ||
+    (a.due_on === b.due_on ? 0 : a.due_on === null ? 1 : b.due_on === null ? -1 : a.due_on < b.due_on ? -1 : 1) ||
+    a.project_name.localeCompare(b.project_name) ||
+    a.title.localeCompare(b.title));
+}
+
+/** Link to a project board, opened on that project with My work on. */
+export function boardHref(projectId: string, mine = true): string {
+  return `/portal/projects?project=${encodeURIComponent(projectId)}${mine ? "&mine=1" : ""}`;
 }

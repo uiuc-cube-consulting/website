@@ -10,8 +10,12 @@ async function api(endpoint:string,project?:string,body?:unknown){
   const res=await fetch(project?`${endpoint}${endpoint.includes("?")?"&":"?"}project=${project}`:endpoint,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},cache:"no-store",...(body?{body:JSON.stringify(body)}:{})});
   const value=await res.json();if(!res.ok)throw new Error(value.error??"Could not confirm your changes.");return value;
 }
+/** The linked project if this member can see it, else the first active one. */
+function pickProject(projects:Project[],wanted?:string){
+  return projects.find((p)=>p.id===wanted)?.id??projects.find((p)=>p.active)?.id??projects[0]?.id??"";
+}
 function errorMessage(e:unknown){return e instanceof Error?e.message:"Please try again.";}
-export function ProjectWorkspace({endpoint="/api/project-work"}:{endpoint?:string}){
+export function ProjectWorkspace({endpoint="/api/project-work",initialProject,initialMine=false}:{endpoint?:string;initialProject?:string;initialMine?:boolean}){
   const [projects,setProjects]=useState<Project[]>([]);
   const [selected,setSelected]=useState("");
   const [board,setBoard]=useState<Board|null>(null);
@@ -19,7 +23,7 @@ export function ProjectWorkspace({endpoint="/api/project-work"}:{endpoint?:strin
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
   const [status,setStatus]=useState("");
-  const [mine,setMine]=useState(false);
+  const [mine,setMine]=useState(initialMine);
   const [stream,setStream]=useState("");
   const [assigned,setAssigned]=useState("");
   const [late,setLate]=useState(false);
@@ -31,13 +35,13 @@ export function ProjectWorkspace({endpoint="/api/project-work"}:{endpoint?:strin
   const [dragging,setDragging]=useState<string|null>(null);
   const [dropTarget,setDropTarget]=useState<Status|null>(null);
   const [today]=useState(()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()));
-  useEffect(()=>{let active=true;api(endpoint).then((result)=>{if(active){setProjects(result.projects);setSelected(result.projects.find((p:Project)=>p.active)?.id??result.projects[0]?.id??"");setLoaded(true);}}).catch((e)=>{if(active){setError(errorMessage(e));setLoaded(true);}});return()=>{active=false;};},[endpoint]);
+  useEffect(()=>{let active=true;api(endpoint).then((result)=>{if(active){setProjects(result.projects);setSelected(pickProject(result.projects,initialProject));setLoaded(true);}}).catch((e)=>{if(active){setError(errorMessage(e));setLoaded(true);}});return()=>{active=false;};},[endpoint,initialProject]);
   useEffect(()=>{if(!selected)return;let active=true;api(endpoint,selected).then((value)=>{if(active){setBoard(value);setLoading(false);}}).catch((e)=>{if(active){setError(errorMessage(e));setLoading(false);}});return()=>{active=false;};},[endpoint,selected]);
   const refresh=useCallback(async()=>{
     if(selected){setBoard(await api(endpoint,selected));return;}
     const result=await api(endpoint);
-    setProjects(result.projects);setSelected(result.projects.find((p:Project)=>p.active)?.id??result.projects[0]?.id??"");setLoaded(true);
-  },[endpoint,selected]);
+    setProjects(result.projects);setSelected(pickProject(result.projects,initialProject));setLoaded(true);
+  },[endpoint,selected,initialProject]);
   async function save(body:unknown){await api(endpoint,undefined,body);await refresh();}
   // Who may move a card: leaders any card, members their own; never on an
   // archived project or an archived card. Same rule the database enforces.

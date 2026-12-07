@@ -1,6 +1,6 @@
 jest.mock("@/lib/supabase/server",()=>({createServerClient:jest.fn()}));
 import {createServerClient} from "@/lib/supabase/server";
-import {listProjects,loadBoard,mutateWork} from "@/features/10-project-workstreams/lib/store";
+import {listMyWork,listProjects,loadBoard,mutateWork} from "@/features/10-project-workstreams/lib/store";
 const P="20000000-0000-4000-8000-000000000001",OTHER="20000000-0000-4000-8000-000000000002",M="10000000-0000-4000-8000-000000000001";
 const from=jest.fn(),rpc=jest.fn();
 const projects=[{id:P,name:"Example project",client:null,cohort:"TEST",active:true}];
@@ -14,14 +14,16 @@ beforeEach(()=>{
   process.env.NEXT_PUBLIC_SUPABASE_URL="https://example.supabase.co";process.env.SUPABASE_SERVICE_ROLE_KEY="fixture-only";
   from.mockImplementation((table:string)=>{
     const call={table,select:"",filters:[] as unknown[][]};calls.push(call);
-    const q:{select:jest.Mock;eq:jest.Mock;in:jest.Mock;order:jest.Mock;then:(resolve:(v:unknown)=>unknown,reject:(e:unknown)=>unknown)=>Promise<unknown>}={
+    const q:{select:jest.Mock;eq:jest.Mock;in:jest.Mock;neq:jest.Mock;is:jest.Mock;order:jest.Mock;then:(resolve:(v:unknown)=>unknown,reject:(e:unknown)=>unknown)=>Promise<unknown>}={
       select:jest.fn((value:string)=>{call.select=value;return q;}),
       eq:jest.fn((...args:unknown[])=>{call.filters.push(["eq",...args]);return q;}),
       in:jest.fn((...args:unknown[])=>{call.filters.push(["in",...args]);return q;}),
+      neq:jest.fn((...args:unknown[])=>{call.filters.push(["neq",...args]);return q;}),
+      is:jest.fn((...args:unknown[])=>{call.filters.push(["is",...args]);return q;}),
       order:jest.fn(()=>q),
       then:(resolve:(v:unknown)=>unknown,reject:(e:unknown)=>unknown)=>{
         const data=table==="projects"?projects:table==="project_members"?(call.select.includes("members(")?[{member_id:M,seat,members:{full_name:"Example Member"}}]:seats):[];
-        const missingColumn=table==="project_work_items"&&!archiveColumn&&call.select.includes("archived_at");
+        const missingColumn=table==="project_work_items"&&!archiveColumn&&(call.select.includes("archived_at")||call.filters.some(f=>f[1]==="archived_at"));
         return Promise.resolve({data:missingColumn?null:data,error:missingColumn?{code:"42703"}:table==="project_work_items"?taskError:null}).then(resolve,reject);
       },
     };return q;
@@ -73,4 +75,28 @@ it("loads the board without archive support before the archive migration runs",a
   archiveColumn=true;calls=[];
   expect((await loadBoard({id:M,role:"exec"},P)).archive_available).toBe(true);
   expect(calls.filter(c=>c.table==="project_work_items")).toHaveLength(1);
+});
+
+describe("listMyWork",()=>{
+  it("returns nothing, and reads no work, for a member with no seats",async()=>{
+    seats=[];
+    expect(await listMyWork({id:M,role:"member"})).toEqual([]);
+    expect(calls.map(c=>c.table)).toEqual(["project_members"]);
+  });
+  it("reads only the actor's own open, unarchived items on their active seated projects",async()=>{
+    await listMyWork({id:M,role:"member"});
+    const projectsCall=calls.find(c=>c.table==="projects");
+    expect(projectsCall?.filters).toEqual(expect.arrayContaining([["in","id",[P]],["eq","active",true]]));
+    const items=calls.find(c=>c.table==="project_work_items");
+    expect(items?.filters).toEqual(expect.arrayContaining([["eq","assignee_id",M],["in","project_id",[P]],["neq","status","done"],["is","archived_at",null]]));
+  });
+  it("reads without archived_at before the archive migration",async()=>{
+    archiveColumn=false;
+    expect(await listMyWork({id:M,role:"member"})).toEqual([]);
+    expect(calls.filter(c=>c.table==="project_work_items").map(c=>c.filters.some(f=>f[0]==="is"))).toEqual([true,false]);
+  });
+  it("returns null (hide the card) when the work tables don't exist",async()=>{
+    taskError={code:"PGRST205"};
+    expect(await listMyWork({id:M,role:"member"})).toBeNull();
+  });
 });
