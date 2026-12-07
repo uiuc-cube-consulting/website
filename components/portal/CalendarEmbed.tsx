@@ -22,7 +22,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, List as ListIcon, MapPin } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, List as ListIcon, MapPin } from "lucide-react";
+import { googleCalendarUrl, outlookUrl } from "@/lib/calendar-links";
 import {
   addMonths,
   buildMonthGrid,
@@ -222,6 +223,18 @@ export function CalendarEmbed() {
         </div>
       </header>
 
+      <p className="mt-2 text-[11px] text-[var(--muted)]">
+        Open an event to add it to your own calendar, or{" "}
+        <a
+          href="/api/calendar/ics?set=gms"
+          className="font-semibold text-[var(--gold-deep)] hover:underline"
+          download
+        >
+          add every remaining GM this semester (.ics)
+        </a>
+        .
+      </p>
+
       <div className={loading ? "opacity-60 transition-opacity" : "transition-opacity"}>
         {view === "month" && grid ? (
           <>
@@ -402,7 +415,37 @@ function EventRow({ event, boxed }: { event: DisplayEvent; boxed?: boolean }) {
       {event.description && (
         <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--muted)]">{event.description}</p>
       )}
+      <AddToCalendar event={event} />
     </li>
+  );
+}
+
+/**
+ * Copies an event into the member's own calendar. The club calendar is private,
+ * so Google's own event link usually doesn't open for members.
+ * A <details> disclosure: keyboard- and screen-reader-friendly with no state.
+ */
+function AddToCalendar({ event }: { event: DisplayEvent }) {
+  const item =
+    "block rounded-md px-3 py-1.5 text-xs text-[var(--bg-dark)] hover:bg-[var(--bg-cream)] focus:bg-[var(--bg-cream)] focus:outline-none";
+  return (
+    <details className="group relative mt-1.5 inline-block">
+      <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[11px] font-semibold text-[var(--gold-deep)] hover:underline [&::-webkit-details-marker]:hidden">
+        <CalendarPlus className="w-3 h-3" aria-hidden />
+        Add to calendar
+      </summary>
+      <div className="absolute left-0 z-20 mt-1 w-44 rounded-lg border border-[var(--border)] bg-white p-1 shadow-lg">
+        <a className={item} href={googleCalendarUrl(event)} target="_blank" rel="noopener noreferrer">
+          Google Calendar
+        </a>
+        <a className={item} href={outlookUrl(event)} target="_blank" rel="noopener noreferrer">
+          Outlook
+        </a>
+        <a className={item} href={`/api/calendar/${encodeURIComponent(event.id)}/ics`} download>
+          Apple / other (.ics)
+        </a>
+      </div>
+    </details>
   );
 }
 

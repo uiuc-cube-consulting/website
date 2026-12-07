@@ -22,7 +22,7 @@
 //      event details".
 
 import { google } from "googleapis";
-import { normalizeEvents, type CalendarEvent, type RawEvent } from "./calendar-format";
+import { normalizeEvent, normalizeEvents, type CalendarEvent, type RawEvent } from "./calendar-format";
 
 const SCOPES = ["https://www.googleapis.com/auth/calendar.readonly"];
 
@@ -182,4 +182,28 @@ export async function fetchUpcomingEvents(opts: FetchOptions = {}): Promise<Cale
       return { ok: false, error: msg };
     }
   });
+}
+
+export type SingleEventResult =
+  | { ok: true; event: CalendarEvent }
+  | { ok: false; status: 404 | 503; error: string };
+
+/**
+ * One event by id, for the "Add to calendar" .ics download. Only events on the
+ * club calendar can be read, so an id can't be used to reach anything else.
+ * Cancelled events count as not found.
+ */
+export async function fetchEvent(eventId: string, opts: { calendarId?: string } = {}): Promise<SingleEventResult> {
+  const cal = client();
+  const calendarId = (opts.calendarId || defaultCalendarId()).trim();
+  if (!cal || !calendarId) return { ok: false, status: 503, error: "Calendar is not configured." };
+  try {
+    const res = await cal.events.get({ calendarId, eventId });
+    const event = normalizeEvent(res.data as RawEvent);
+    return event ? { ok: true, event } : { ok: false, status: 404, error: "Event not found." };
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    if (/not ?found|404|410|deleted/i.test(msg)) return { ok: false, status: 404, error: "Event not found." };
+    return { ok: false, status: 503, error: "Couldn't read the calendar." };
+  }
 }
