@@ -40,6 +40,25 @@ and API. Invalid, blank or oversized questions return 400 before retrieval or
 generation; signed-out requests return 401. Route tests mock auth and generation,
 so validation never spends Gemini tokens.
 
+## Follow-up questions
+
+Brain keeps a conversation without storing anything on the server. The chat sends the
+last six messages with each question (`history`, trimmed to 2,000 characters each, plus
+the titles of the sources each answer listed). The route validates it like the question
+(`parseHistory` in `lib/conversation.ts`): wrong roles, wrong types, more than six
+messages, or oversized text get a 400.
+
+Retrieval uses the conversation only when the question needs it: it points back ("those",
+"that client", "what about…") or retrieves nothing useful on its own. Then:
+- **with `GEMINI_API_KEY`:** one short Gemini call rewrites the follow-up as a standalone
+  search query (`rewriteFollowUp`, thinking off);
+- **without a key, or if that call fails:** the follow-up plus the previous question and
+  the clients its answer drew on (`contextualQuery`).
+
+The answer prompt puts earlier turns before the numbered sources, as separate turns,
+with their old `[n]` markers stripped, and tells the model never to cite them.
+"New chat" clears the conversation.
+
 ## Confidence
 
 Every answer carries a confidence label, and every source a match strength, so members

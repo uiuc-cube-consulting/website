@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { Info, Send } from "lucide-react";
+import { Info, RotateCcw, Send } from "lucide-react";
 import { BRAIN_QUESTION_LIMIT } from "../lib/limits";
 import { BrainMarkdown } from "./BrainMarkdown";
 import { sourceHref, visibleSources, type Citation } from "../lib/citations";
+import { historyForRequest, type Turn } from "../lib/conversation";
 import {
   CONFIDENCE_TOOLTIP,
   STRENGTH_LABEL,
@@ -64,15 +65,40 @@ const STARTERS = [
   "Have we built any machine learning or data models?",
 ];
 
+/**
+ * The earlier turns sent with a question. Error messages are left out: they
+ * aren't part of the conversation, just a failed request.
+ */
+function historyFrom(messages: Msg[]): Turn[] {
+  return historyForRequest(
+    messages
+      .filter((m) => m.role === "user" || m.mode)
+      .map((m) =>
+        m.role === "user"
+          ? { role: "user", content: m.content }
+          : {
+              role: "assistant",
+              content: m.content,
+              sources: visibleSources(m.content, m.citations ?? [], m.mode).map((s) => s.citation.title),
+            }
+      )
+  );
+}
+
 export function BrainChat() {
   const [messages, setMessages] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  // Bumped by "New chat", so an answer still in flight lands nowhere.
+  const chatId = useRef(0);
 
   async function ask(question: string) {
     const q = question.trim();
     if (!q || busy) return;
+    const id = chatId.current;
+    const history = historyFrom(messages);
     setInput("");
     setMessages((m) => [...m, { role: "user", content: q }]);
     setBusy(true);
@@ -80,10 +106,11 @@ export function BrainChat() {
       const r = await fetch("/api/brain", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify({ question: q, history }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || `Failed (${r.status})`);
+      if (id !== chatId.current) return;
       setMessages((m) => [...m, {
           role: "assistant",
           content: data.answer,
@@ -92,11 +119,22 @@ export function BrainChat() {
           confidence: data.confidence,
         }]);
     } catch (e) {
+      if (id !== chatId.current) return;
       setMessages((m) => [...m, { role: "assistant", content: e instanceof Error ? e.message : "Something went wrong." }]);
     } finally {
-      setBusy(false);
-      requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
+      if (id === chatId.current) {
+        setBusy(false);
+        requestAnimationFrame(() => scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" }));
+      }
     }
+  }
+
+  function newChat() {
+    chatId.current += 1;
+    setMessages([]);
+    setInput("");
+    setBusy(false);
+    inputRef.current?.focus();
   }
 
   return (
@@ -177,11 +215,23 @@ export function BrainChat() {
         onSubmit={(e) => { e.preventDefault(); ask(input); }}
         className="flex items-center gap-2 border-t border-[var(--border)] p-3"
       >
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={newChat}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] px-3 py-2 text-sm text-[var(--muted)] hover:border-[var(--gold)] hover:text-[var(--bg-dark)]"
+            title="Start a new conversation. Brain forgets the earlier questions."
+          >
+            <RotateCcw size={14} aria-hidden />
+            New chat
+          </button>
+        )}
         <input
+          ref={inputRef}
           maxLength={BRAIN_QUESTION_LIMIT}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask about a topic, client, or approach…"
+          placeholder={messages.length > 0 ? "Ask a follow-up, or something new…" : "Ask about a topic, client, or approach…"}
           aria-label="Ask CUBE Brain"
           className="flex-1 rounded-full border border-[var(--border)] bg-white px-4 py-2.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[var(--gold)]"
         />

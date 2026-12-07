@@ -1,4 +1,4 @@
-import { escapeMarkdown, generateAnswer } from "@/features/04-cube-brain-rag/lib/generate";
+import { escapeMarkdown, generateAnswer, rewriteFollowUp } from "@/features/04-cube-brain-rag/lib/generate";
 import type { Retrieved } from "@/features/04-cube-brain-rag/lib/corpus";
 
 const chunks: Retrieved[] = [{
@@ -73,6 +73,54 @@ describe("generateAnswer", () => {
       confidence: wellCovered,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("conversation", () => {
+  const originalKey = process.env.GEMINI_API_KEY;
+  afterEach(() => {
+    if (originalKey === undefined) delete process.env.GEMINI_API_KEY;
+    else process.env.GEMINI_API_KEY = originalKey;
+    jest.restoreAllMocks();
+  });
+
+  const history = [
+    { role: "user" as const, content: "Earlier question" },
+    { role: "assistant" as const, content: "Earlier answer [1].", sources: ["Old — Fall 2020"] },
+  ];
+
+  test("earlier turns go before the sources, without their old [n] markers", async () => {
+    process.env.GEMINI_API_KEY = "test-only-key";
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue(Response.json({
+      candidates: [{ content: { parts: [{ text: "Follow-up answer [1]." }] } }],
+    }));
+    await generateAnswer("Which of those?", chunks, history);
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.contents.map((c: { role: string }) => c.role)).toEqual(["user", "model", "user"]);
+    expect(body.contents[1].parts[0].text).toBe("Earlier answer.");
+    expect(body.contents[2].parts[0].text).toMatch(/^Context \(CUBE past projects\)/);
+    expect(body.contents[2].parts[0].text).toContain("Question: Which of those?");
+    expect(body.systemInstruction.parts[0].text).toContain("never cite them");
+  });
+
+  test("rewriteFollowUp returns Gemini's standalone query", async () => {
+    process.env.GEMINI_API_KEY = "test-only-key";
+    const fetchMock = jest.spyOn(global, "fetch").mockResolvedValue(Response.json({
+      candidates: [{ content: { parts: [{ text: " \"hardware market sizing primary interviews\"\n" }] } }],
+    }));
+    expect(await rewriteFollowUp("Which of those used interviews?", history)).toBe(
+      "hardware market sizing primary interviews",
+    );
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+  });
+
+  test("rewriteFollowUp is null without a key or when the call fails", async () => {
+    delete process.env.GEMINI_API_KEY;
+    expect(await rewriteFollowUp("Which of those?", history)).toBeNull();
+    process.env.GEMINI_API_KEY = "test-only-key";
+    jest.spyOn(global, "fetch").mockResolvedValue(new Response(null, { status: 500 }));
+    expect(await rewriteFollowUp("Which of those?", history)).toBeNull();
   });
 });
 
