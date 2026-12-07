@@ -3,6 +3,10 @@
     {
       "path": "/api/accountability/remind",
       "schedule": "0 14 * * 5"
+    },
+    {
+      "path": "/api/project-work/remind",
+      "schedule": "0 14 * * 1-5"
     }
   ]
 }

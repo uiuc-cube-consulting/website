@@ -1,13 +1,13 @@
 import { createServerClient } from "@/lib/supabase/server";
 import { WorkError, canManage, type Project, type Board, type Action, type Teammate, type Workstream, type WorkItem, type MyWorkItem, type Status } from "./model";
 export type Actor = { id: string; role: string };
-const TASK_COLUMNS="id,project_id,workstream_id,title,description,assignee_id,due_on,status,deliverable_url,updated_at";
-const UNDEFINED_COLUMN="42703";
-function db() {
+export const TASK_COLUMNS="id,project_id,workstream_id,title,description,assignee_id,due_on,status,deliverable_url,updated_at";
+export const UNDEFINED_COLUMN="42703";
+export function db() {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) throw new WorkError("Project workspaces are not configured yet.",503);
   return createServerClient();
 }
-function check(error: { code?: string } | null) {
+export function check(error: { code?: string } | null) {
   if (!error) return;
   if (["PGRST205","PGRST202","42P01","42883"].includes(error.code??"")) throw new WorkError("Exec must apply the workstream migration to enable this workspace.",503);
   if (error.code==="P0001" || error.code==="23505") throw new WorkError("This change conflicts with the latest project, task or roster. Reload and check your access, assignee and workstream.",409);

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Archive, ArchiveRestore, CalendarDays, CheckCircle2, ClipboardList, ExternalLink, GripVertical, Layers, Pencil, Plus, Trash2, UserRound, X } from "lucide-react";
+import { ReminderToggle } from "./ReminderToggle";
 import { STATUSES, STATUS_LABEL, overdue, type Board, type Project, type WorkItem, type Status, type Workstream } from "../lib/model";
 
 const input="mt-2 w-full rounded-xl border border-[var(--border)] bg-white px-3 py-2.5 text-sm focus:outline-2 focus:outline-[var(--brand)]";
@@ -70,6 +71,7 @@ export function ProjectWorkspace({endpoint="/api/project-work",initialProject,in
   const tasks=(board?.tasks??[]).filter((t)=>(showArchived||!t.archived_at)&&(!mine||t.assignee_id===board?.member_id)&&(!stream||t.workstream_id===stream)&&(!assigned||t.assignee_id===assigned)&&(!late||overdue(t,today)));
   return <div className="container-x py-10 md:py-14">
     <p className="eyebrow">Project delivery</p><div className="mt-3 flex flex-wrap items-end justify-between gap-5"><div><h1 className="text-4xl md:text-5xl">A clear plan. A shared workspace.</h1><p className="mt-4 max-w-2xl text-[var(--muted)]">Workstreams, owners, deadlines and deliverables—organized around your project team.</p></div><label className="text-sm font-semibold">Project<select aria-label="Project" className={`${input} min-w-60`} value={selected} onChange={(e)=>{setLoading(true);setSelected(e.target.value);setBoard(null);setStream("");setAssigned("");setError("");setStatus("");setEditing(null);}}>{!projects.length&&<option value="">No projects available</option>}{projects.map((p)=><option key={p.id} value={p.id}>{p.name} · {p.cohort}{p.active?"":" · archived"}</option>)}</select></label></div>
+    <ReminderToggle/>
     {error&&<div role="alert" className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}<button className={`${button} ml-3`} onClick={()=>{void refresh().then(()=>setError("")).catch((e)=>setError(errorMessage(e)));}}>Reload project</button></div>}
     {!loaded&&<p role="status" className="mt-8 text-[var(--muted)]">Loading your projects…</p>}
     {loaded&&!projects.length&&!error&&<div className={`${card} mt-8`}><Layers className="text-[var(--brand)]"/><h2 className="mt-3 text-xl">No project seats yet.</h2><p className="mt-2 text-sm text-[var(--muted)]">Ask exec to add your seat to the project roster. A club-wide PM or SC title does not grant access to another team.</p></div>}

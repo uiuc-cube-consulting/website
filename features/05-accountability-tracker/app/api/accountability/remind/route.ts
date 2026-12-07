@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { sendEmail } from "@/lib/email/send";
+import { portalBaseUrl } from "@/lib/portal-url";
 import { getReminderTargets, markReminded } from "@/features/05-accountability-tracker/lib/store";
 import { reminderEmail } from "@/features/05-accountability-tracker/lib/email";
 import { isExec } from "@/features/05-accountability-tracker/lib/access";
@@ -23,7 +24,7 @@ async function run(req: NextRequest) {
   if (!authorized) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const targets = await getReminderTargets();
-  const baseUrl = portalBaseUrl(req);
+  const baseUrl = portalBaseUrl(req.nextUrl.origin);
 
   let sent = 0;
   const failures: string[] = [];
@@ -78,15 +79,4 @@ async function isAuthorized(req: NextRequest): Promise<boolean> {
   const session = await auth();
   if (!session?.user?.memberId) return false;
   return isExec({ memberId: session.user.memberId, role: session.user.role });
-}
-
-/**
- * Absolute base for the email's link. The cron runs server-side with no browser
- * origin to inherit, so an env var wins; VERCEL_URL covers preview deploys.
- */
-function portalBaseUrl(req: NextRequest): string {
-  const configured = process.env.PORTAL_BASE_URL;
-  if (configured) return configured.replace(/\/$/, "");
-  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
-  return req.nextUrl.origin;
 }

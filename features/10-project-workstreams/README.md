@@ -7,7 +7,8 @@ accountability project teams. It does not read or expose accountability ratings.
 
 Apply `db/schema.sql`, `features/05-accountability-tracker/db/schema.sql`, then
 `features/10-project-workstreams/db/schema.sql`, then
-`features/10-project-workstreams/db/archive-and-workstreams.sql`. Existing `projects` and
+`features/10-project-workstreams/db/archive-and-workstreams.sql`, then
+`features/10-project-workstreams/db/reminders.sql` (deadline reminders). Existing `projects` and
 `project_members` rosters are reused; a matching preference is **not** a project
 seat. The migration is additive/idempotent and seeds no actual tasks.
 
@@ -44,6 +45,31 @@ are left out. Each links to `/portal/projects?project=<id>&mine=1`, which opens
 that board with My work on. The card hides itself when these tables don't
 exist yet, and exec only see it when something is assigned to them.
 
+## Deadline reminders
+
+`GET /api/project-work/remind` runs from Vercel Cron at 14:00 UTC on weekdays
+(`vercel.json`; 8–9am Central). An exec can also run it by hand while signed in.
+
+- **Every weekday**, each assignee gets one email listing their deliverables
+  due by the next weekday (on Friday that covers the weekend and Monday) or
+  overdue within the last 4 days. Nothing is sent when there's nothing to say.
+- **On Mondays**, each PM/SC seat gets one digest per project: overdue items,
+  items Blocked and unchanged for 3+ days (by `updated_at`, the last change to
+  the item), and unassigned items. Projects with none of these are skipped.
+- Done items, archived items and archived projects are never included. Each
+  email names only the recipient's own items and projects, and has a
+  plain-text part.
+- `project_work_reminders` is the ledger. The route claims rows before sending
+  and only sends what it claimed, so a retry or second run the same day sends
+  nothing. A failed send gives its claim back for the next run. Without the
+  table nothing is sent (503).
+- Members turn the daily email off with the checkbox on their project board
+  (`project_work_reminder_prefs`). The leader digest has no opt-out.
+
+Env: `CRON_SECRET` (Vercel sends it as `Authorization: Bearer …`),
+`PORTAL_BASE_URL` for links, and `EMAIL_USER` / `EMAIL_PASS` for sending, all
+already used by the accountability reminder.
+
 Existing document/provider sharing rules still apply to linked deliverables.
 No files are uploaded, no messages are sent, no final assignments or ratings
 are changed, and no notifications are implied by changing a status.
@@ -63,7 +89,8 @@ an unavailable state, never a fake saved item.
 ## Verification
 
 Run `npx tsc --noEmit`, targeted ESLint and `npm test -- --runInBand`.
-`__tests__/project-work/schema.test.sql` and `archive-and-workstreams.test.sql`
+`__tests__/project-work/schema.test.sql`, `archive-and-workstreams.test.sql` and
+`reminders.test.sql`
 are for a **disposable** test database only after the schemas above. They check
 project-seat authority, other-team rejection, assignment scope, member-owned
 progress, stale edits, archived projects, archive/restore and workstream edits,
