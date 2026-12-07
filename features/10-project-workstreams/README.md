@@ -21,7 +21,9 @@ A club-wide PM/SC title without the corresponding project seat grants no access.
 Every teammate can view the shared board. Members can change only their own
 assigned deliverables' status and document link; they cannot change owner,
 deadline or scope. Statuses: To do, In progress, Blocked, In review, Done.
-The board supports My work, workstream, owner and overdue filters.
+The board supports My work, workstream, owner and overdue filters. Deadlines are
+calendar dates and overdue uses the Central date; today's work is not late.
+Archived projects remain readable but all writes are blocked.
 
 Cards can be **dragged between status columns**. A drop saves through the same
 `progress` action as the editor, with the card's revision, so a stale drag is
@@ -33,9 +35,7 @@ and restore it. Archived items are hidden unless "Show archived" is on, don't
 count toward the completed/overdue totals, and can't be edited until restored.
 Leaders can **rename or remove a workstream**: removing one moves its items to
 General and deletes no work. Until `archive-and-workstreams.sql` has run, the
-board still loads and these controls are hidden. Deadlines are
-calendar dates and overdue uses the Central date; today's work is not late.
-Archived projects remain readable but all writes are blocked.
+board still loads and these controls are hidden.
 
 Existing document/provider sharing rules still apply to linked deliverables.
 No files are uploaded, no messages are sent, no final assignments or ratings
@@ -57,6 +57,7 @@ an unavailable state, never a fake saved item.
 
 Run `npx tsc --noEmit`, targeted ESLint and `npm test -- --runInBand`.
 `__tests__/project-work/schema.test.sql` and `archive-and-workstreams.test.sql`
-are for a **disposable** test database only after the schemas above. It checks project-seat authority, other-team
-rejection, assignment scope, member-owned progress, stale edits, archived
-projects and denied anonymous access. It uses fictional fixtures and rolls back.
+are for a **disposable** test database only after the schemas above. They check
+project-seat authority, other-team rejection, assignment scope, member-owned
+progress, stale edits, archived projects, archive/restore and workstream edits,
+and denied anonymous access. They use fictional fixtures and roll back.
