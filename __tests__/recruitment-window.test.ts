@@ -1,5 +1,5 @@
 import { applicationsOpen, parseDeadline } from "@/lib/recruitment-window";
-import { FALL_RECRUITMENT } from "@/lib/content";
+import { RECRUITMENT } from "@/lib/content";
 
 describe("parseDeadline", () => {
   test("reads the copy as Central time (CDT in August)", () => {
@@ -22,7 +22,13 @@ describe("parseDeadline", () => {
 });
 
 describe("applicationsOpen", () => {
-  const deadline = parseDeadline(FALL_RECRUITMENT.appsDue, FALL_RECRUITMENT.appsDueTime)!;
+  const opens = parseDeadline(RECRUITMENT.appsOpen, RECRUITMENT.appsOpenTime)!;
+  const deadline = parseDeadline(RECRUITMENT.appsDue, RECRUITMENT.appsDueTime)!;
+
+  test("closed until applications open", () => {
+    expect(applicationsOpen(new Date(opens.getTime() - 60_000))).toBe(false);
+    expect(applicationsOpen(opens)).toBe(true);
+  });
 
   test("open up to the deadline, closed after", () => {
     expect(applicationsOpen(new Date(deadline.getTime() - 60_000))).toBe(true);

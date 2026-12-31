@@ -31,6 +31,8 @@ jest.mock("@/lib/supabase/server", () => ({
       const chain = {
         select: () => chain,
         order: () => chain,
+        gte: () => chain,
+        lt: () => chain,
         then: <T,>(f: (v: unknown) => T) => Promise.resolve(result()).then(f),
       };
       return chain;

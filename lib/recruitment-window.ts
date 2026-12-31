@@ -1,7 +1,7 @@
-// When applications close, from the copy in lib/content.ts (FALL_RECRUITMENT),
+// When applications close, from the copy in lib/content.ts (RECRUITMENT),
 // so "Applications open" on the share card turns itself off after the deadline.
 
-import { FALL_RECRUITMENT } from "./content";
+import { RECRUITMENT } from "./content";
 
 const ZONE = "America/Chicago";
 
@@ -34,10 +34,15 @@ export function parseDeadline(date: string, time: string): Date | null {
 }
 
 export function applicationsDeadline(): Date | null {
-  return parseDeadline(FALL_RECRUITMENT.appsDue, FALL_RECRUITMENT.appsDueTime);
+  return parseDeadline(RECRUITMENT.appsDue, RECRUITMENT.appsDueTime);
+}
+
+export function applicationsOpenAt(): Date | null {
+  return parseDeadline(RECRUITMENT.appsOpen, RECRUITMENT.appsOpenTime);
 }
 
 export function applicationsOpen(now: Date = new Date()): boolean {
+  const opens = applicationsOpenAt();
   const deadline = applicationsDeadline();
-  return deadline !== null && now.getTime() <= deadline.getTime();
+  return opens !== null && deadline !== null && now >= opens && now <= deadline;
 }

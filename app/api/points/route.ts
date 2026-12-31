@@ -9,12 +9,14 @@ import {
   type PointEntry,
   type RosterMember,
 } from "@/lib/points";
+import { semesterFor, semesterLabel, semesterRange, semesters } from "@/lib/semester";
 import { readLedger, UNDEFINED_COLUMN, UNKNOWN_INSERT_COLUMN } from "@/lib/points-store";
 
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/points — the standings, with each member's category breakdown.
+ * GET /api/points?semester=fa26 — one semester's standings (the current one by
+ * default), with each member's category breakdown. Past semesters are read-only.
  *
  * Every non-exec member appears, including everyone on zero (see
  * lib/points.ts). Any signed-in member may read the board; it is the shared
@@ -26,7 +28,7 @@ export const dynamic = "force-dynamic";
  * reason attached to an award ("missed the GM", "covered for X") is closer to
  * personnel notes and doesn't need to be readable across the roster.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.email) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -34,11 +36,22 @@ export async function GET() {
 
   const { memberId, role } = session.user;
   const isExec = role === "exec";
+  const available = semesters();
+  const current = semesterFor();
+  const semester = req.nextUrl.searchParams.get("semester") ?? current;
+  if (!available.includes(semester)) {
+    return NextResponse.json({ error: "Unknown semester." }, { status: 400 });
+  }
+  const term = {
+    semester,
+    semesters: available.map((key) => ({ key, label: semesterLabel(key) })),
+    canAward: isExec && semester === current,
+  };
   const supabase = createServerClient();
 
   const [{ data: members, error: mErr }, ledger] = await Promise.all([
     supabase.from("members").select("id, full_name, email, role"),
-    readLedger(supabase),
+    readLedger(supabase, semester),
   ]);
 
   if (mErr) return NextResponse.json({ error: mErr.message }, { status: 500 });
@@ -47,7 +60,7 @@ export async function GET() {
   if (ledger.error) {
     return NextResponse.json({
       rows: buildStandings((members ?? []) as RosterMember[], []),
-      canAward: isExec,
+      ...term,
       ledgerMissing: true,
       error: ledger.error.message,
     });
@@ -64,7 +77,7 @@ export async function GET() {
 
   return NextResponse.json({
     rows,
-    canAward: isExec,
+    ...term,
     categoriesMissing: ledger.categoriesMissing,
     entries: visible.map((e) => {
       const a = Array.isArray(e.awarder) ? e.awarder[0] : e.awarder;
@@ -157,7 +170,8 @@ export async function POST(req: NextRequest) {
   const { data: theirs } = await supabase
     .from("point_entries")
     .select("delta, category")
-    .eq("member_id", body.member_id);
+    .eq("member_id", body.member_id)
+    .gte("created_at", semesterRange(semesterFor()).start);
   const tally = (theirs ?? []) as Pick<PointEntry, "delta" | "category">[];
 
   return NextResponse.json(
