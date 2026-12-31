@@ -29,7 +29,10 @@ export type Alumnus = {
   updated_at: string;
   /** Network extension. Legacy rows are alumni by default. */
   membership?: "member" | "exec" | "alumni";
-  member_id?: string;
+  /** Set while they are on the live roster: this is what "Active" means. */
+  member_id?: string | null;
+  /** Their CUBE role, for active members. */
+  cube_role?: string;
   interests?: string[];
   skills?: string[];
   profile_confirmed_at?: string | null;
@@ -102,7 +105,7 @@ export type FilterOptions = {
 };
 
 function haystack(a: Alumnus): string {
-  return [a.full_name, a.headline, a.company, a.position, a.major, ...(a.interests ?? []), ...(a.skills ?? [])].filter(Boolean).join(" ").toLowerCase();
+  return [a.full_name, a.headline, a.company, a.position, a.major, a.cube_role, ...(a.interests ?? []), ...(a.skills ?? [])].filter(Boolean).join(" ").toLowerCase();
 }
 
 /** A recent edit is not education/identity verification or employment proof. */
@@ -191,7 +194,7 @@ export function getFacets(alumni: Alumnus[]): Facets {
 
 export const MAX_TEXT = 200;
 
-export type AlumnusInput = Omit<Alumnus, "id" | "updated_at" | "source">;
+export type AlumnusInput = Omit<Alumnus, "id" | "updated_at" | "source" | "member_id">;
 
 /**
  * Accepts `linkedin.com/in/x`, `www.linkedin.com/in/x/?utm=…`, or a full URL,

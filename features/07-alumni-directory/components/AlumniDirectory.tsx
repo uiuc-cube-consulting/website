@@ -67,7 +67,7 @@ export function AlumniDirectory({ initialAlumni, isExec, reviewEndpoint }: { ini
   }
 
   function onSaved(row: Alumnus) {
-    setAlumni((cur) => (cur.some((a) => a.id === row.id) ? cur.map((a) => (a.id === row.id ? row : a)) : [...cur, row]));
+    setAlumni((cur) => (cur.some((a) => a.id === row.id) ? cur.map((a) => (a.id === row.id ? { ...a, ...row, review: a.linkedin_url === row.linkedin_url ? a.review : null } : a)) : [...cur, row]));
     setEditing(null);
   }
 
@@ -166,7 +166,7 @@ export function AlumniDirectory({ initialAlumni, isExec, reviewEndpoint }: { ini
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <select aria-label="CUBE membership" className={selectClass} value={membership} onChange={(e) => setMembership(e.target.value as typeof membership)}><option value="all">Everyone</option><option value="member">Current members</option><option value="exec">Current exec</option><option value="alumni">Alumni</option></select>
+          <select aria-label="CUBE membership" className={selectClass} value={membership} onChange={(e) => setMembership(e.target.value as typeof membership)}><option value="all">Everyone</option><option value="member">Active members</option><option value="exec">Active exec</option><option value="alumni">Alumni</option></select>
           <select aria-label="Interest" className={selectClass} value={interest} onChange={(e) => setInterest(e.target.value)}><option value="">All interests</option>{INTERESTS.map((v) => <option key={v}>{v}</option>)}</select>
           <select aria-label="Filter by company" className={selectClass} value={company} onChange={(e) => setCompany(e.target.value)}>
             <option value="">Any company</option>
@@ -215,7 +215,7 @@ export function AlumniDirectory({ initialAlumni, isExec, reviewEndpoint }: { ini
       {filtered.length > 0 ? (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((a) => (
-            <AlumniCard key={a.id} alumnus={a} now={now} onEdit={isExec && !a.member_id ? () => setEditing(a) : undefined} onReview={isExec ? () => setReviewing(a) : undefined} />
+            <AlumniCard key={a.id} alumnus={a} now={now} onEdit={isExec && !a.id.startsWith("member:") ? () => setEditing(a) : undefined} onReview={isExec ? () => setReviewing(a) : undefined} />
           ))}
         </div>
       ) : (

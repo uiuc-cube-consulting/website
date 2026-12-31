@@ -1,8 +1,9 @@
 import { database, StoreError } from "@/features/08-member-matching/lib/store";
 import { normalizeLinkedIn } from "@/features/07-alumni-directory/lib/alumni";
 import { listAlumni } from "@/features/07-alumni-directory/lib/store";
+import type { Alumnus } from "@/features/07-alumni-directory/lib/alumni";
 import type { Member } from "@/features/08-member-matching/lib/model";
-import { buildNetwork, type SharedProfile, type Review, type ReviewInput } from "./network";
+import { buildNetwork, memberLinkedIn, type SharedProfile, type Review, type ReviewInput } from "./network";
 
 export async function loadNetwork(isExec: boolean) {
   const db = database();
@@ -26,7 +27,7 @@ export async function saveReview(actor: string, input: ReviewInput) {
   const member = input.target_kind === "member";
   const target = member
     ? await db.from("members").select("id").eq("id", input.target_id).maybeSingle()
-    : await db.from("alumni").select("id,linkedin_url").eq("id", input.target_id).maybeSingle();
+    : await db.from("alumni").select("id,linkedin_url,member_id,updated_at").eq("id", input.target_id).maybeSingle();
   if (target.error) throw new StoreError("Could not load this directory record.");
   if (!target.data) throw new StoreError("Directory record no longer exists.", 404);
   let link: string | null = null;
@@ -34,7 +35,16 @@ export async function saveReview(actor: string, input: ReviewInput) {
     const profile = await db.from("member_profiles").select("linkedin").eq("member_id", input.target_id).maybeSingle();
     if (profile.error) throw new StoreError("Could not load this member's shared profile.");
     link = normalizeLinkedIn(profile.data?.linkedin ?? "");
-  } else link = normalizeLinkedIn((target.data as { linkedin_url?: string }).linkedin_url ?? "");
+  } else {
+    const row = target.data as unknown as Alumnus;
+    link = normalizeLinkedIn(row.linkedin_url ?? "");
+    if (row.member_id) {
+      // An active member may have shared a link the record doesn't have.
+      const profile = await db.from("member_profiles").select("linkedin,directory_visible,updated_at").eq("member_id", row.member_id).maybeSingle();
+      if (profile.error) throw new StoreError("Could not load this member's shared profile.");
+      link = memberLinkedIn(row, (profile.data ?? undefined) as SharedProfile | undefined);
+    }
+  }
   if (input.identity_status === "evidence_found" && !link) throw new StoreError("Add a valid LinkedIn profile before marking the identity evidence reviewed.", 400);
   const key = member ? "member_id" : "alumni_id";
   const checked_at = new Date().toISOString();

@@ -35,37 +35,57 @@ function isOfficerMailbox(email: string): boolean {
   return email.trim().toLowerCase().endsWith("@cubeconsulting.org");
 }
 
+const newer = (p: SharedProfile, row: Alumnus) => Date.parse(p.updated_at) > Date.parse(row.updated_at);
+
+/**
+ * The LinkedIn shown for an active member. Exec and the member can both set it:
+ * the latest edit wins, and a blank never hides the other's link.
+ */
+export function memberLinkedIn(row: Alumnus | undefined, profile: SharedProfile | undefined): string | null {
+  const theirs = profile?.directory_visible ? normalizeLinkedIn(profile.linkedin ?? "") : null;
+  const ours = normalizeLinkedIn(row?.linkedin_url ?? "");
+  return row && profile && !newer(profile, row) ? ours ?? theirs : theirs ?? ours;
+}
+
 /** Names are not identity keys. Deduplicate only exact LinkedIn/email matches. */
 export function buildNetwork(roster: Member[], profiles: SharedProfile[], alumni: Alumnus[], reviews: Review[], isExec: boolean): Alumnus[] {
   const members = roster.filter((m) => !isOfficerMailbox(m.email));
-  const identities = members.map((m) => ({
-    id: m.id, email: m.email.trim().toLowerCase(),
-    link: normalizeLinkedIn(profiles.find((p) => p.member_id === m.id)?.linkedin ?? "")?.toLowerCase(),
-  }));
   const current = members.map((m): Alumnus => {
-    const p = profiles.find((p) => p.member_id === m.id);
-    const shared = p?.directory_visible === true;
+    const saved = profiles.find((p) => p.member_id === m.id);
+    const p = saved?.directory_visible ? saved : undefined;
+    const row = alumni.find((a) => a.member_id === m.id);
+    const profileFirst = Boolean(p && (!row || newer(p, row)));
     return {
-      id: `member:${m.id}`, member_id: m.id, membership: m.role === "exec" ? "exec" : "member",
-      full_name: m.full_name || "CUBE member", headline: m.role.replaceAll("_", " "),
-      linkedin_url: shared ? normalizeLinkedIn(p?.linkedin ?? "") : null,
-      company: null, position: null, major: shared ? p?.major ?? null : null,
-      interests: shared ? p?.interests ?? [] : [], skills: shared ? p?.skills ?? [] : [],
-      email: shared && p?.share_email ? m.email : null, phone: null,
-      campus_status: "unknown", open_to_mentor: shared && p?.open_to_mentor === true,
-      source: "manual", updated_at: p?.updated_at ?? "", profile_confirmed_at: shared ? p?.updated_at ?? null : null,
+      // No record yet (migration not run): still listed, but not editable.
+      id: row?.id ?? `member:${m.id}`, member_id: m.id, membership: m.role === "exec" ? "exec" : "member",
+      full_name: row?.full_name || m.full_name || "CUBE member", cube_role: m.role.replaceAll("_", " "),
+      linkedin_url: memberLinkedIn(row, saved),
+      headline: row?.headline ?? null, company: row?.company ?? null, position: row?.position ?? null,
+      major: (profileFirst ? p?.major || row?.major : row?.major || p?.major) || null,
+      interests: p?.interests ?? [], skills: p?.skills ?? [],
+      email: row?.email ?? (p?.share_email ? m.email : null), phone: row?.phone ?? null,
+      campus_status: row?.campus_status ?? "unknown",
+      open_to_mentor: (profileFirst ? p?.open_to_mentor : row?.open_to_mentor) ?? false,
+      source: row?.source ?? "manual", updated_at: row?.updated_at ?? p?.updated_at ?? "",
+      profile_confirmed_at: profileFirst ? p?.updated_at ?? null : null,
     };
   });
+  const identities = members.map((m, i) => ({
+    id: m.id, email: m.email.trim().toLowerCase(),
+    link: (current[i].linkedin_url ?? normalizeLinkedIn(profiles.find((p) => p.member_id === m.id)?.linkedin ?? ""))?.toLowerCase(),
+  }));
+  const active = new Set(members.map((m) => m.id));
   const former = alumni.filter((a) => {
+    if (a.member_id && active.has(a.member_id)) return false;
     const link = normalizeLinkedIn(a.linkedin_url ?? "")?.toLowerCase();
     const email = a.email?.trim().toLowerCase();
     const matches = identities.filter((m) => (email && m.email === email) || (link && m.link === link));
     // Conflicting identifiers/shared profile URLs need a human; never drop a row
     // simply because one of several current people may be a match.
     return matches.length !== 1;
-  }).map((a) => ({ ...a, membership: "alumni" as const }));
+  }).map((a) => ({ ...a, member_id: undefined, membership: "alumni" as const }));
   return [...current, ...former].map((row) => {
-    const review = reviews.find((r) => row.member_id ? r.member_id === row.member_id : r.alumni_id === row.id);
+    const review = reviews.find((r) => r.alumni_id === row.id) ?? reviews.find((r) => row.member_id && r.member_id === row.member_id);
     // Editing a LinkedIn link invalidates the previous link/education linkage.
     // An unshared member link must not be disclosed through review source URLs.
     const sameLink = (normalizeLinkedIn(review?.linkedin_snapshot ?? "") ?? "").toLowerCase() === (normalizeLinkedIn(row.linkedin_url ?? "") ?? "").toLowerCase();

@@ -190,7 +190,7 @@ export function AlumniEditor({
         )}
 
         <div className="flex shrink-0 items-center gap-3 border-t border-[var(--border)] px-6 py-4">
-          {alumnus &&
+          {alumnus && !alumnus.member_id &&
             (confirmingDelete ? (
               <span className="flex items-center gap-2 text-sm">
                 Remove {alumnus.full_name}?

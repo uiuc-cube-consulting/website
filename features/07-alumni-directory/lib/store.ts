@@ -14,7 +14,7 @@ export type RowResult = { ok: true; row: Alumnus } | StoreFailure;
 
 const COLUMNS =
   "id, full_name, linkedin_url, headline, company, position, major, email, phone, " +
-  "campus_status, open_to_mentor, source, updated_at";
+  "campus_status, open_to_mentor, source, updated_at, member_id";
 
 // PGRST205: table not in the schema cache. 42P01: undefined table.
 const MISSING_CODES = new Set(["PGRST205", "42P01"]);
@@ -73,11 +73,11 @@ export async function updateAlumnus(id: string, input: AlumnusInput, editorId: s
   return data ? { ok: true, row: data as unknown as Alumnus } : null;
 }
 
-/** Returns false when there was no such row. */
+/** Returns false when there was no such row, or it belongs to an active member. */
 export async function deleteAlumnus(id: string): Promise<{ ok: true; deleted: boolean } | StoreFailure> {
   const supabase = db();
   if (!supabase) return NOT_CONFIGURED;
-  const { data, error } = await supabase.from("alumni").delete().eq("id", id).select("id");
+  const { data, error } = await supabase.from("alumni").delete().eq("id", id).is("member_id", null).select("id");
   if (error) return failure(error);
   return { ok: true, deleted: (data ?? []).length > 0 };
 }

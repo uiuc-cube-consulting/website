@@ -17,6 +17,27 @@ it("leaves out officer mailboxes, which are positions rather than people", () =>
   const hr: Member = { ...member, id: "hr", full_name: "HR", email: "HR@cubeconsulting.org", role: "exec" };
   expect(buildNetwork([member, hr], [], [], [], true).map((r) => r.full_name)).toEqual(["Example Member"]);
 });
+const record: Alumnus = { ...alumnus, id: "30000000-0000-4000-8000-000000000001", member_id: ID, full_name: "Example Member", headline: "Intern @ Example", campus_status: "on_campus", open_to_mentor: false };
+it("shows an active member's exec-kept record once, marked active", () => {
+  const rows = buildNetwork([member], [], [record], [], false);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ id: record.id, member_id: ID, membership: "member", linkedin_url: record.linkedin_url, headline: record.headline, campus_status: "on_campus" });
+});
+it("keeps the record as alumni once they leave the roster", () => {
+  expect(buildNetwork([], [], [{ ...record, member_id: null }], [], false)[0]).toMatchObject({ membership: "alumni", linkedin_url: record.linkedin_url });
+});
+it("uses the latest LinkedIn from exec or the member, never an unshared one", () => {
+  const shared = { ...profile, directory_visible: true };
+  const link = (p: SharedProfile, r: Alumnus) => buildNetwork([member], [p], [r], [], false)[0].linkedin_url;
+  expect(link({ ...shared, updated_at: "2026-11-01T00:00:00Z" }, record)).toBe(profile.linkedin);
+  expect(link(shared, { ...record, updated_at: "2026-11-01T00:00:00Z" })).toBe(record.linkedin_url);
+  expect(link(shared, { ...record, linkedin_url: null, updated_at: "2026-11-01T00:00:00Z" })).toBe(profile.linkedin);
+  expect(link(profile, { ...record, linkedin_url: null })).toBeNull();
+});
+it("applies a review stored on an active member's record", () => {
+  const r = { ...review, member_id: null, alumni_id: record.id, linkedin_snapshot: record.linkedin_url };
+  expect(buildNetwork([member], [], [record], [r], false)[0].review?.identity_status).toBe("evidence_found");
+});
 it("shares no personal fields, mentor flag, email or review source without opt-in", () => {
   const row = buildNetwork([member], [{ ...profile, open_to_mentor: true, share_email: true }], [], [review], false)[0];
   expect(row).toMatchObject({ major: null, interests: [], skills: [], linkedin_url: null, email: null, phone: null, open_to_mentor: false, review: null });

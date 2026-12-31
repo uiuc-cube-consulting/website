@@ -6,9 +6,11 @@ import type { Alumnus } from "@/features/07-alumni-directory/lib/alumni";
 export function ReviewEditor({ row, endpoint = "/api/directory/review", onClose, onSaved }: {
   row: Alumnus; endpoint?: string; onClose: () => void; onSaved: (review: NonNullable<Alumnus["review"]>) => void;
 }) {
+  // Active members have a directory record too; the roster id is only a fallback.
+  const hasRecord = !row.id.startsWith("member:");
   const [identity, setIdentity] = useState(row.review?.identity_status ?? "unknown");
   const [uiuc, setUiuc] = useState(row.review?.uiuc_status ?? "unknown");
-  const [source, setSource] = useState(row.review?.source_url ?? "");
+  const [source, setSource] = useState(row.review?.source_url ?? row.linkedin_url ?? "");
   const [notes, setNotes] = useState(row.review?.notes ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -22,7 +24,7 @@ export function ReviewEditor({ row, endpoint = "/api/directory/review", onClose,
     <form className="max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl bg-white p-6" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true); setError("");
       try {
-        const res = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target_kind: row.member_id ? "member" : "alumni", target_id: row.member_id ?? row.id, identity_status: identity, uiuc_status: uiuc, source_url: source, notes }) });
+        const res = await fetch(endpoint, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ target_kind: hasRecord ? "alumni" : "member", target_id: hasRecord ? row.id : row.member_id, identity_status: identity, uiuc_status: uiuc, source_url: source, notes }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "Could not save the review.");
         onSaved({ identity_status: identity, uiuc_status: uiuc, source_url: source, notes, checked_at: data.checked_at });

@@ -11,8 +11,11 @@ by default) and a source-review table. It does not seed or edit real people.
 
 Shared officer mailboxes (`…@cubeconsulting.org`) are positions, not people, and
 are left out. Every other live roster member/exec appears by name and CUBE role automatically,
-without copying them into `alumni`. Their major, skills, interests and LinkedIn
-are shared only after **My Profile → Share my directory profile** is enabled.
+and, after `db/active-members.sql`, has an ordinary `alumni` record linked by
+`member_id` (added by a trigger for new members). Exec edit and review it like any
+other; it is tagged **Active** and stays on as alumni when they leave the roster.
+What a member types in My Profile is shared only after **Share my directory
+profile** is enabled; the latest edit, theirs or exec's, wins.
 Email has a separate opt-in. Mentoring availability is an explicit choice;
 neither education nor mentoring willingness is inferred from membership.
 Turning off profile sharing hides all these optional fields again.
@@ -23,7 +26,7 @@ Existing alumni contacts remain signed-in-only, as before.
 
 Only exact LinkedIn or email matches suppress duplicate alumni/current-member
 entries; namesakes are not merged. Legacy alumni remain editable by exec;
-current members maintain their shared fields through My Profile.
+active members can also maintain their shared fields through My Profile.
 
 ## Keeping it current
 
