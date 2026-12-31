@@ -9,7 +9,8 @@ Apply the base member schema, alumni schema, member-matching schema, then
 `features/09-cube-network/db/schema.sql`. This adds consent flags (all **false**
 by default) and a source-review table. It does not seed or edit real people.
 
-Every live roster member/exec appears by name and CUBE role automatically,
+Shared officer mailboxes (`…@cubeconsulting.org`) are positions, not people, and
+are left out. Every other live roster member/exec appears by name and CUBE role automatically,
 without copying them into `alumni`. Their major, skills, interests and LinkedIn
 are shared only after **My Profile → Share my directory profile** is enabled.
 Email has a separate opt-in. Mentoring availability is an explicit choice;

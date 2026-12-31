@@ -30,8 +30,14 @@ export function parseReview(value: unknown): ReviewInput {
   return { target_kind: v.target_kind, target_id: id(v.target_id), identity_status: v.identity_status as ReviewInput["identity_status"], uiuc_status: v.uiuc_status as ReviewInput["uiuc_status"], source_url: raw, notes: v.notes.trim() };
 }
 
+/** hr@, coo@, director@… sign in like members but are positions, not people. */
+function isOfficerMailbox(email: string): boolean {
+  return email.trim().toLowerCase().endsWith("@cubeconsulting.org");
+}
+
 /** Names are not identity keys. Deduplicate only exact LinkedIn/email matches. */
-export function buildNetwork(members: Member[], profiles: SharedProfile[], alumni: Alumnus[], reviews: Review[], isExec: boolean): Alumnus[] {
+export function buildNetwork(roster: Member[], profiles: SharedProfile[], alumni: Alumnus[], reviews: Review[], isExec: boolean): Alumnus[] {
+  const members = roster.filter((m) => !isOfficerMailbox(m.email));
   const identities = members.map((m) => ({
     id: m.id, email: m.email.trim().toLowerCase(),
     link: normalizeLinkedIn(profiles.find((p) => p.member_id === m.id)?.linkedin ?? "")?.toLowerCase(),

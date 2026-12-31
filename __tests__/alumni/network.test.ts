@@ -13,6 +13,10 @@ it("includes every roster member and exec without a shared profile", () => {
   expect(rows[0].campus_status).toBe("unknown");
   expect(rows[0].email).toBeNull();
 });
+it("leaves out officer mailboxes, which are positions rather than people", () => {
+  const hr: Member = { ...member, id: "hr", full_name: "HR", email: "HR@cubeconsulting.org", role: "exec" };
+  expect(buildNetwork([member, hr], [], [], [], true).map((r) => r.full_name)).toEqual(["Example Member"]);
+});
 it("shares no personal fields, mentor flag, email or review source without opt-in", () => {
   const row = buildNetwork([member], [{ ...profile, open_to_mentor: true, share_email: true }], [], [review], false)[0];
   expect(row).toMatchObject({ major: null, interests: [], skills: [], linkedin_url: null, email: null, phone: null, open_to_mentor: false, review: null });
