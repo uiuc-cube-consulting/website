@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { AlumniDirectory } from "@/features/07-alumni-directory/components/AlumniDirectory";
@@ -32,6 +33,8 @@ export default async function AlumniPage() {
     try { result = await loadNetwork(isExec); } catch { /* visible unavailable state */ }
   }
 
+  const me = result?.rows.find((r) => r.member_id && r.member_id === viewer?.id);
+
   return (
     <div className="container-x py-10 md:py-14">
       <div>
@@ -59,6 +62,18 @@ export default async function AlumniPage() {
         </p>
       </div>
       <p className="mt-4 text-sm text-[var(--muted)]">Keep your own details current in <a className="font-semibold text-[var(--brand)] underline" href="/portal/profile">My Profile</a>. Shared interests and contact details are opt-in. “Source check needed” is not a claim that someone did not attend UIUC.</p>
+
+      {me && !me.linkedin_url && (
+        <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--bg-dark)]">
+            <span className="font-semibold">Your LinkedIn isn&rsquo;t listed yet.</span> Add it in My Profile and
+            turn on &ldquo;Share my directory profile&rdquo; so CUBE members can find you, now and after you graduate.
+          </p>
+          <Link href="/portal/profile" className="btn btn-gold shrink-0">
+            Add my LinkedIn
+          </Link>
+        </div>
+      )}
 
       <div className="mt-8">
         {result ? (
