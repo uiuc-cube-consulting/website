@@ -36,6 +36,7 @@ All of them are idempotent, so re-running one is safe.
 13. `features/03-recruitment-ats/db/flags.sql`: `applicant_flags`
 14. `db/flag-removal.sql`: soft-delete for flags (needs `flags.sql`)
 15. `db/flag-anonymity.sql`: anonymous-by-default flags (needs `flags.sql`)
+    - then `features/03-recruitment-ats/db/ai-check.sql`: AI-writing check results
 
 **Accountability tracker (feature 05)**
 

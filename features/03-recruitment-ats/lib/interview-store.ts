@@ -8,6 +8,7 @@
 // Same Supabase-or-demo posture as lib/store.ts: no env -> demo reads, writes report
 // demo mode instead of silently succeeding.
 
+import { getAiChecks } from "./ai-check-store";
 import { createServerClient } from "@/lib/supabase/server";
 import { DEMO_APPLICANTS, DEMO_FLAGS, DEMO_INTERVIEW_REVIEWS, DEMO_REVIEWS } from "./demo";
 import { fetchFileMeta, listResumeFiles } from "./drive";
@@ -320,6 +321,9 @@ export async function getBoard(
     (a) => a.email
   );
 
+  // Never fatal: getAiChecks is empty, not an error, before db/ai-check.sql.
+  const aiChecks = await getAiChecks(visibleApplicants.map((a) => a.id)).catch(() => new Map());
+
   const candidates: Candidate[] = visibleApplicants.map((a) => {
     const panel = panelByApplicant.get(a.id) ?? [];
     return {
@@ -353,6 +357,7 @@ export async function getBoard(
       // indistinguishable from a console that never looked.
       history: history.get(a.id) ?? historyFrom([], priors),
       flags: flagsByApplicant.get(a.id) ?? [],
+      aiCheck: aiChecks.get(a.id) ?? null,
     };
   });
 

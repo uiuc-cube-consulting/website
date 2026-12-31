@@ -1,4 +1,14 @@
 import { NextRequest } from "next/server";
+
+// after() needs a live request scope, which a direct handler call does not have.
+// Run the callback immediately so the test can see what was scheduled.
+jest.mock("next/server", () => {
+  const actual = jest.requireActual("next/server");
+  return { ...actual, after: jest.fn((fn: () => unknown) => void fn()) };
+});
+jest.mock("@/features/03-recruitment-ats/lib/ai-check-store", () => ({
+  runAiChecksQuietly: jest.fn(async () => {}),
+}));
 import { validateIntake, INTAKE_ANSWER_LIMIT, INTAKE_SHORT_LIMIT } from "@/features/03-recruitment-ats/lib/intake";
 
 jest.mock("@/features/03-recruitment-ats/lib/store", () => ({
@@ -53,4 +63,13 @@ test("honeypot succeeds without consulting storage or the active cycle", async (
   expect(await response.json()).toEqual({ ok: true });
   expect(createApplicant).not.toHaveBeenCalled();
   expect(getActiveCycle).not.toHaveBeenCalled();
+});
+
+test("a saved application is queued for the AI check; a rejected one is not", async () => {
+  const { runAiChecksQuietly } = jest.requireMock("@/features/03-recruitment-ats/lib/ai-check-store");
+  await POST(request(valid));
+  expect(runAiChecksQuietly).toHaveBeenCalledWith(expect.objectContaining({ applicantIds: ["app-test"] }));
+  jest.clearAllMocks();
+  await POST(request({ ...valid, email: "bad" }));
+  expect(runAiChecksQuietly).not.toHaveBeenCalled();
 });

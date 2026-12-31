@@ -38,6 +38,7 @@ import {
 import { type PriorRound } from "@/features/03-recruitment-ats/lib/history";
 import { CandidateWorkspace } from "./CandidateWorkspace";
 import { FlagBadge } from "@/features/03-recruitment-ats/components/FlagBadge";
+import { AiBadge } from "@/features/03-recruitment-ats/components/AiBadge";
 
 type Scope = "mine" | "all";
 
@@ -403,6 +404,7 @@ export function InterviewConsole() {
                   <span className="flex items-center gap-1.5 font-medium text-[var(--bg-dark)]">
                     <span className="truncate">{c.name}</span>
                     <FlagBadge flags={c.flags} />
+                    <AiBadge check={c.aiCheck} />
                     {/* Held candidates share the board with the undecided ones,
                         so the row has to say which it is — otherwise the board
                         reads as "nobody has decided yet" and the waitlist is

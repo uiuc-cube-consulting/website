@@ -33,6 +33,8 @@ import {
 import { DISAGREEMENT_THRESHOLD, type DecisionRow } from "@/features/03-recruitment-ats/lib/decision";
 import { type Round } from "@/features/03-recruitment-ats/lib/rounds";
 import { FlagBadge } from "@/features/03-recruitment-ats/components/FlagBadge";
+import { AiBadge, AiCheckPanel, AiResponseChip } from "@/features/03-recruitment-ats/components/AiBadge";
+import { isAiFlagged, type AiCheck } from "@/features/03-recruitment-ats/lib/ai-check";
 import { FlagPanel } from "@/features/03-recruitment-ats/components/FlagPanel";
 import { VerdictCards } from "@/features/03-recruitment-ats/components/VerdictCards";
 
@@ -57,6 +59,8 @@ type Row = {
   assignedToMe: boolean;
   myReview: { scores: Scores; notes: string } | null;
   flags: Flag[];
+  /** The AI-writing check; null until it has run (lib/ai-check.ts). */
+  aiCheck?: AiCheck | null;
   assignedReviewers: string[];
   reviewedBy: string[];
   outstanding: string[];
@@ -80,6 +84,8 @@ type ApiResponse = {
   progress: { assigned: number; reviewed: number; pending: number };
   hasAssignments: boolean;
   canManage: boolean;
+  /** GPTZERO_API_KEY is set, so unchecked applications will be checked. */
+  aiConfigured?: boolean;
   /** The rubric ceiling (28), sent so the header can't drift from the server. */
   maxPoints: number;
   coverage: CoverageSummary;
@@ -121,6 +127,10 @@ export function RecruitingDashboard() {
   // questions and can disagree for weeks. Both filters are needed because both
   // questions get asked — "who still needs a read" and "who is ready to decide".
   const [reviewFilter, setReviewFilter] = useState<"all" | "none" | "partial" | "full">("all");
+  // The AI flag is a third axis: "show me every application the detector
+  // flagged" is how the follow-up actually gets done.
+  const [aiFilter, setAiFilter] = useState<"all" | "flagged" | "unchecked">("all");
+  const [aiRunning, setAiRunning] = useState(false);
   // Bulk decisions (exec only). Ids rather than rows, so a selection survives
   // the list being re-filtered or reloaded underneath it.
   const [bulkSelected, setBulkSelected] = useState<Set<string>>(new Set());
@@ -309,6 +319,41 @@ export function RecruitingDashboard() {
     }
   }
 
+  /**
+   * Exec-only: run the AI check over every unchecked application in the cycle.
+   *
+   * One call scores what fits in its time limit and says how many are left, so
+   * this keeps calling until none are. Stops if a call makes no progress: a
+   * bad key or an exhausted plan must not loop forever.
+   */
+  async function runAiSweep(prefix = "") {
+    setAiRunning(true);
+    let checked = 0;
+    let flagged = 0;
+    try {
+      for (let i = 0; i < 50; i++) {
+        const r = await fetch("/api/recruitment/ai-check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        const j = await r.json().catch(() => ({}));
+        checked += j.checked ?? 0;
+        flagged += j.flagged ?? 0;
+        if (!j.ok) {
+          setNotice(`${prefix}AI check stopped: ${j.error || j.message || `HTTP ${r.status}`}${checked ? ` (${checked} checked first)` : ""}`);
+          break;
+        }
+        const left = j.remaining ?? 0;
+        setNotice(`${prefix}AI check: ${checked} checked, ${flagged} flagged${left ? `, ${left} to go…` : "."}`);
+        if (!left || !j.checked) break;
+      }
+      await reload();
+    } finally {
+      setAiRunning(false);
+    }
+  }
+
   // Exec-only: import applicants from a Google Sheet of form responses.
   async function importSheet() {
     if (!importUrl.trim()) return;
@@ -325,11 +370,13 @@ export function RecruitingDashboard() {
         // Resumes are reported because the rubric scores one: an import that
         // linked none is an import whose "Resume /5" row nobody can fill in.
         const resumes = j.resumesLinked ? ` Linked ${j.resumesLinked} resume(s).` : "";
-        setNotice(
-          `Imported ${j.inserted} new applicant(s); skipped ${j.skipped} duplicate(s).${resumes}`
-        );
+        const imported = `Imported ${j.inserted} new applicant(s); skipped ${j.skipped} duplicate(s).${resumes}`;
+        setNotice(imported);
         setImportUrl("");
         await reload();
+        // Every new application gets the AI check straight away, not at the
+        // next daily sweep.
+        if (j.inserted > 0 && data?.aiConfigured) void runAiSweep(`${imported} `);
       } else setNotice(j.message || j.error || "Could not import.");
     } finally {
       setManaging(false);
@@ -380,6 +427,11 @@ export function RecruitingDashboard() {
     full: inRound.filter((r) => r.reviewCount >= MIN_REVIEWERS).length,
   };
 
+  const aiCounts = {
+    flagged: inRound.filter((r) => isAiFlagged(r.aiCheck)).length,
+    unchecked: inRound.filter((r) => !r.aiCheck).length,
+  };
+
   const q = query.trim().toLowerCase();
   const visible = inRound.filter((r) => {
     if (queueMode === "mine" && !r.assignedToMe) return false;
@@ -387,6 +439,8 @@ export function RecruitingDashboard() {
     if (reviewFilter === "none" && r.reviewCount !== 0) return false;
     if (reviewFilter === "partial" && !(r.reviewCount > 0 && r.reviewCount < MIN_REVIEWERS)) return false;
     if (reviewFilter === "full" && r.reviewCount < MIN_REVIEWERS) return false;
+    if (aiFilter === "flagged" && !isAiFlagged(r.aiCheck)) return false;
+    if (aiFilter === "unchecked" && r.aiCheck) return false;
     if (!q) return true;
     // Name and email both, because you look someone up by whichever you have —
     // a name from a conversation, an address from an email thread.
@@ -442,6 +496,18 @@ export function RecruitingDashboard() {
               Import
             </button>
           </div>
+          <button
+            onClick={() => void runAiSweep()}
+            disabled={aiRunning || !data.aiConfigured}
+            title={
+              data.aiConfigured
+                ? "Check every application in this cycle that has not been checked yet. New applications are checked automatically; this catches anything missed."
+                : "Set GPTZERO_API_KEY to turn on the AI check."
+            }
+            className="btn btn-gold-outline text-xs px-4 py-2 disabled:opacity-50"
+          >
+            {aiRunning ? "Checking for AI…" : data.aiConfigured ? `Run AI check (${aiCounts.unchecked} unchecked)` : "AI check off"}
+          </button>
           {notice && <span className="text-sm text-[var(--gold-deep)]">{notice}</span>}
 
           {poolOpen && (
@@ -630,9 +696,19 @@ export function RecruitingDashboard() {
               <option value="partial">Partly reviewed ({reviewCounts.partial})</option>
               <option value="full">Fully reviewed ({reviewCounts.full})</option>
             </select>
-            {(q || stageFilter !== "all" || reviewFilter !== "all") && (
+            <select
+              value={aiFilter}
+              onChange={(e) => setAiFilter(e.target.value as typeof aiFilter)}
+              aria-label="Filter by AI check"
+              className="rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-sm"
+            >
+              <option value="all">Any AI check ({inRound.length})</option>
+              <option value="flagged">AI flagged ({aiCounts.flagged})</option>
+              <option value="unchecked">Not checked yet ({aiCounts.unchecked})</option>
+            </select>
+            {(q || stageFilter !== "all" || reviewFilter !== "all" || aiFilter !== "all") && (
               <button
-                onClick={() => { setQuery(""); setStageFilter("all"); setReviewFilter("all"); }}
+                onClick={() => { setQuery(""); setStageFilter("all"); setReviewFilter("all"); setAiFilter("all"); }}
                 className="rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-xs text-[var(--muted)] hover:text-[var(--bg-dark)]"
               >
                 Clear
@@ -776,7 +852,7 @@ export function RecruitingDashboard() {
                       pipeline, and saying "No applicants" over 328 hidden rows
                       sends people looking for a bug. Named first because it is
                       the one the reader can fix. */}
-                  {q || stageFilter !== "all" || reviewFilter !== "all"
+                  {q || stageFilter !== "all" || reviewFilter !== "all" || aiFilter !== "all"
                     ? "Nobody matches those filters."
                     : queueMode === "mine"
                       ? "Nothing assigned to you yet."
@@ -822,6 +898,7 @@ export function RecruitingDashboard() {
                               name, so it sits outside the truncating span. */}
                           <span className="truncate">{r.applicant.name}</span>
                           <FlagBadge flags={r.flags} />
+                          <AiBadge check={r.aiCheck} />
                           {r.hasReviewed && <span className="shrink-0 text-[11px] text-[var(--gold-deep)]">✓ yours</span>}
                         </span>
                         <span className="block truncate text-[12px] text-[var(--muted)]">{r.applicant.year} · {r.applicant.major}</span>
@@ -928,11 +1005,17 @@ function ReviewPanel({
       {Object.entries(a.responses).map(([k, v]) =>
         v ? (
           <div key={k} className="mt-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">{k}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+              {k}
+              <AiResponseChip check={row.aiCheck} responseKey={k} />
+            </p>
             <p className="text-sm text-[var(--bg-dark)]">{v}</p>
           </div>
         ) : null
       )}
+
+      <hr className="my-4 border-[var(--border)]" />
+      <AiCheckPanel applicantId={a.id} check={row.aiCheck} canManage={canManage} onChanged={onChanged} />
 
       <hr className="my-4 border-[var(--border)]" />
       <FlagPanel applicantId={a.id} flags={row.flags} onChanged={onChanged} />

@@ -8,6 +8,7 @@ import { ROUND_STAGES, roundOfStage } from "@/features/03-recruitment-ats/lib/ro
 import { canViewRecruiting, resolveCycle } from "@/features/03-recruitment-ats/lib/visibility";
 import { excludeOwnApplications } from "@/features/03-recruitment-ats/lib/self-access";
 import { computeCoverage, summarizeCoverage } from "@/features/03-recruitment-ats/lib/assignment";
+import { aiCheckConfigured, getAiChecks } from "@/features/03-recruitment-ats/lib/ai-check-store";
 
 // Auth-gated WRITTEN-ROUND reviewer feed. Returns per-applicant aggregates (mean,
 // spread, per-criterion — all in points out of 28) plus the CURRENT reviewer's own
@@ -70,7 +71,13 @@ export async function GET(req?: NextRequest) {
     // withhold information from one specific person, and that person being exec
     // makes the leak worse rather than more legitimate.
     const applicants = excludeOwnApplications(email, roster, (a) => a.email);
-    const assignments = await getAssignments();
+    // AI-writing check results (lib/ai-check.ts), for the rows this viewer can
+    // see and no others: fetched by the already-redacted id list, so the
+    // self-access rule covers it without a second filter.
+    const [assignments, aiChecks] = await Promise.all([
+      getAssignments(),
+      getAiChecks(applicants.map((a) => a.id)),
+    ]);
     const mine = new Set(
       assignments.filter((a) => a.reviewer_email.toLowerCase() === email).map((a) => a.applicant_id)
     );
@@ -103,6 +110,7 @@ export async function GET(req?: NextRequest) {
         underReviewed: cov?.underReviewed ?? true,
         myReview: myReview ? { scores: myReview.scores, notes: myReview.notes ?? "" } : null,
         flags: flags.filter((f) => f.applicant_id === a.id),
+        aiCheck: aiChecks.get(a.id) ?? null,
       };
     });
 
@@ -140,6 +148,9 @@ export async function GET(req?: NextRequest) {
       progress,
       hasAssignments: assignments.length > 0,
       canManage: exec,
+      // So the console can say "not configured" instead of "not checked yet"
+      // forever.
+      aiConfigured: aiCheckConfigured(),
       maxPoints: SCREEN_MAX_POINTS,
       // Coverage is a WRITTEN-round measure: it answers "who is not yet safe to
       // decide on". A candidate already in interviews has been decided on, so
