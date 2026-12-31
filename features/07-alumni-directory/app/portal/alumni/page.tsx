@@ -67,7 +67,7 @@ export default async function AlumniPage() {
         <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[var(--bg-dark)]">
             <span className="font-semibold">Your LinkedIn isn&rsquo;t listed yet.</span> Add it in My Profile and
-            turn on &ldquo;Share my directory profile&rdquo; so CUBE members can find you, now and after you graduate.
+            turn on &ldquo;Share my directory profile&rdquo; so other CUBE members can find you.
           </p>
           <Link href="/portal/profile" className="btn btn-gold shrink-0">
             Add my LinkedIn
