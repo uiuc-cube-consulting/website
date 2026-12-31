@@ -6,6 +6,7 @@
 // of it for the candidate they're assigned, and that instance is their own row in
 // `reviews` (unique on applicant + reviewer + kind).
 
+import type { AiCheck } from "./ai-check";
 import { ALL_MEMBER_ROLES, canInterviewRole } from "./access";
 // Type-only, and deliberately so: ./history.ts imports the rubrics FROM here, so
 // a value import would close a runtime cycle. The wire format is declared in one
@@ -1029,6 +1030,9 @@ export type Candidate = {
    * people raised a concern.
    */
   flags: Flag[];
+  /** The written application's AI-writing check (lib/ai-check.ts), so the flag
+   *  follows the candidate into the interview rounds. */
+  aiCheck?: AiCheck | null;
 };
 
 /**

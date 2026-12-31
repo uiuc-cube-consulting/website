@@ -10,6 +10,7 @@
 //
 // So: the reviewer feed stays blind, and this queue is exec-only.
 
+import type { AiCheck } from "./ai-check";
 import {
   RUBRIC,
   SCREEN_MAX_POINTS,
@@ -70,6 +71,9 @@ export type DecisionRow = {
    * not a score, and averaging it with one would launder it into a number.
    */
   flags: Flag[];
+  /** The AI-writing check (lib/ai-check.ts). Attached by the route, which has
+   *  the table; absent means not checked yet. */
+  aiCheck?: AiCheck | null;
 };
 
 const round2 = (n: number) => Math.round(n * 100) / 100;

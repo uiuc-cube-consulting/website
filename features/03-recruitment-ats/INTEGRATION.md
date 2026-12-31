@@ -42,6 +42,7 @@ when in doubt it is safer to run them all than to guess which are outstanding.
 | 5 | `db/cycles.sql` | `applicants.cycle`, `(email, cycle)` uniqueness, `active_cycle` | 1, 2 |
 | 6 | `db/flags.sql` | `applicant_flags` + pending-flag columns | 1 |
 | 7 | `db/rounds.sql` | widened `reviews.kind`, `interview_panel.round` | 1, 3 |
+| 8 | `db/ai-check.sql` | `applicant_ai_checks` (AI-writing check results) | 1 |
 
 Two ordering traps worth stating, because both fail with an unhelpful error:
 
@@ -579,3 +580,34 @@ rm -rf features/03-recruitment-ats "app/(public)/apply" app/portal/recruiting ap
 # remove the "Recruiting" and "Flags" lines from app/portal/layout.tsx and the Supabase block in .env.example
 # (optionally drop the tables in Supabase)
 ```
+
+## AI-writing check
+
+Every written response (50+ words) on every application is scored by GPTZero.
+An application is flagged **AI** when its highest-scoring response is 70% or more.
+The rule lives in `lib/ai-check.ts`; the calls and the table are in `lib/ai-check-store.ts`.
+
+- **Setup:** set `GPTZERO_API_KEY`, then run `db/ai-check.sql` (#8 above). Until
+  both are done the check is off and nothing else changes.
+- **When it runs:** `/apply` checks each new application after the response is
+  sent. After an exec import, the console calls `POST /api/recruitment/ai-check`
+  until nothing is left unchecked. A daily Vercel cron (`vercel.json`, 13:00 UTC)
+  sweeps the active cycle and retries errors, up to 3 attempts each. Exec can
+  also press **Run AI check**, or **Re-run** on one profile.
+- **Where it shows:** a violet `AI 87%` pill (never red, so it cannot be mistaken
+  for a member's red flag) on the written board, the decision queue and the
+  interview board. The profile shows a per-essay breakdown, and the board has an
+  "AI flagged" filter.
+- **Deliberately not in the CSV export:** that file is the decision-email list and
+  gets forwarded, and a detector's estimate about a named person should not leave
+  the portal.
+- **Data sent:** only the response text. No name, email or other field.
+- **It is an estimate.** The UI says so wherever the flag appears. Detectors give
+  false positives, especially on plain or formulaic writing and non-native
+  English. The flag means "read closely", not "reject".
+
+| File | Change |
+|---|---|
+| `app/api/recruitment/ai-check/route.ts` | **new** shim (GET cron, POST exec) |
+| `vercel.json` | **+1 cron** |
+| `.env.example` | **+ `GPTZERO_API_KEY`** |

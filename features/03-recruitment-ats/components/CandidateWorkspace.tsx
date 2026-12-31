@@ -10,6 +10,7 @@
 
 import { useState } from "react";
 import { FlagBadge } from "@/features/03-recruitment-ats/components/FlagBadge";
+import { AiBadge } from "@/features/03-recruitment-ats/components/AiBadge";
 import { FlagPanel } from "@/features/03-recruitment-ats/components/FlagPanel";
 import {
   INTERVIEW_RUBRICS,
@@ -84,6 +85,7 @@ export function CandidateWorkspace({
           <h2 className="mt-1 flex flex-wrap items-center gap-2 font-display text-3xl font-extrabold text-[var(--bg-dark)]">
             {candidate.name}
             <FlagBadge flags={candidate.flags} />
+            <AiBadge check={candidate.aiCheck} />
           </h2>
           <p className="text-sm text-[var(--muted)]">{candidate.email}</p>
           <p className="mt-1 text-sm text-[var(--bg-dark)]">

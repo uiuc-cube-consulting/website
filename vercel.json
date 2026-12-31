@@ -7,6 +7,10 @@
     {
       "path": "/api/project-work/remind",
       "schedule": "0 14 * * 1-5"
+    },
+    {
+      "path": "/api/recruitment/ai-check",
+      "schedule": "0 13 * * *"
     }
   ]
 }

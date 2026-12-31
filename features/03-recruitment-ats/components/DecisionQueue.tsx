@@ -16,6 +16,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SCREEN_MAX_POINTS, STAGE_LABEL, stageLabel } from "@/features/03-recruitment-ats/lib/types";
 import { DISAGREEMENT_THRESHOLD, type DecisionRow, type QueueOrder, type QueueSummary } from "@/features/03-recruitment-ats/lib/decision";
 import { FlagBadge } from "@/features/03-recruitment-ats/components/FlagBadge";
+import { AiBadge } from "@/features/03-recruitment-ats/components/AiBadge";
 import { VerdictCards } from "@/features/03-recruitment-ats/components/VerdictCards";
 
 type ApiResponse = { rows: DecisionRow[]; summary: QueueSummary; demo: boolean; error?: string };
@@ -257,6 +258,7 @@ export function DecisionQueue() {
                         the call is actually made, and a flag is the evidence the
                         28-point rubric cannot express. */}
                     <FlagBadge flags={row.flags} />
+                    <AiBadge check={row.aiCheck} />
                   </p>
                   <p className="truncate text-xs text-[var(--muted)]">
                     {row.applicant.email}

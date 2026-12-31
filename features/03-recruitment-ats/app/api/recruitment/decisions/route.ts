@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { setDecision, getSnapshot } from "@/features/03-recruitment-ats/lib/store";
+import { getAiChecks } from "@/features/03-recruitment-ats/lib/ai-check-store";
 import { ALL_STAGES, type Stage } from "@/features/03-recruitment-ats/lib/types";
 import { ROUND_STAGES } from "@/features/03-recruitment-ats/lib/rounds";
 import { canDecide } from "@/features/03-recruitment-ats/lib/access";
@@ -124,7 +125,8 @@ export async function GET(req: NextRequest) {
         return NextResponse.json({ error: SELF_ACCESS_DENIED }, { status: 403 });
       }
       const [row] = buildDecisionQueue([applicant], reviews, undefined, flags);
-      return NextResponse.json({ row, cycle, demo });
+      const ai = await getAiChecks([applicant.id]);
+      return NextResponse.json({ row: { ...row, aiCheck: ai.get(applicant.id) ?? null }, cycle, demo });
     }
 
     // Only the written round. Candidates who have already been advanced are being
@@ -142,7 +144,11 @@ export async function GET(req: NextRequest) {
     // wrote about them while deciding.
     const mine = excludeOwnApplications(email, active, (a) => a.email);
 
-    const rows = sortDecisionQueue(buildDecisionQueue(mine, reviews, undefined, flags), order);
+    const ai = await getAiChecks(mine.map((a) => a.id));
+    const rows = sortDecisionQueue(buildDecisionQueue(mine, reviews, undefined, flags), order).map((r) => ({
+      ...r,
+      aiCheck: ai.get(r.applicant.id) ?? null,
+    }));
     const visible = readyOnly ? rows.filter((r) => r.ready) : rows;
 
     return NextResponse.json({
