@@ -6,11 +6,15 @@ import { PhotoCarousel } from "@/components/PhotoCarousel";
 import { PageHero } from "@/components/PageHero";
 import { CTABand } from "@/components/CTABand";
 import { TrackedAnchor } from "@/components/TrackedAnchor";
-import { FALL_RECRUITMENT, FAQS, PAGE_HEROES, SITE } from "@/lib/content";
+import { RECRUITMENT, FAQS, PAGE_HEROES, SITE } from "@/lib/content";
+import { applicationsOpen, applicationsOpenAt } from "@/lib/recruitment-window";
+
+// Re-rendered hourly, so Apply Now appears and disappears on schedule.
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: "Join Us",
-  description: `Recruitment information and FAQs for ${FALL_RECRUITMENT.semester} CUBE Consulting hiring.`,
+  description: `Recruitment information and FAQs for ${RECRUITMENT.semester} CUBE Consulting hiring.`,
 };
 
 const GALLERY_IMAGES = [
@@ -59,27 +63,39 @@ const PREP_ITEMS = [
 ];
 
 export default function JoinUsPage() {
+  const now = new Date();
+  const canApply = Boolean(SITE.applyForm) && applicationsOpen(now);
+  const opens = applicationsOpenAt();
+  const status =
+    opens && now < opens
+      ? `Applications open ${RECRUITMENT.appsOpen} at ${RECRUITMENT.appsOpenTime}`
+      : applicationsOpen(now)
+        ? `Applications due ${RECRUITMENT.appsDue} at ${RECRUITMENT.appsDueTime}`
+        : `${RECRUITMENT.semester} applications are closed`;
+
   return (
     <>
       <PageHero
-        eyebrow={`${FALL_RECRUITMENT.semester} Recruitment`}
+        eyebrow={`${RECRUITMENT.semester} Recruitment`}
         title={PAGE_HEROES.joinUs.title}
         blurb={PAGE_HEROES.joinUs.blurb}
       >
         <div className="flex flex-wrap items-center gap-3">
-          <TrackedAnchor
-            href={SITE.applyForm}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="btn btn-gold"
-            event="apply_click"
-            eventProperties={{ page: "join-us" }}
-          >
-            Apply Now
-          </TrackedAnchor>
+          {canApply && (
+            <TrackedAnchor
+              href={SITE.applyForm}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="btn btn-gold"
+              event="apply_click"
+              eventProperties={{ page: "join-us" }}
+            >
+              Apply Now
+            </TrackedAnchor>
+          )}
           <p className="inline-flex items-center gap-2 rounded-full bg-white/8 border border-white/12 px-4 py-1.5 text-[12px] tracking-[0.18em] uppercase font-semibold text-[var(--gold)]">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--gold)] animate-pulse" aria-hidden />
-            Applications due {FALL_RECRUITMENT.appsDue} at {FALL_RECRUITMENT.appsDueTime}
+            {status}
           </p>
         </div>
       </PageHero>
@@ -191,7 +207,7 @@ export default function JoinUsPage() {
           <div className="lg:col-span-5">
             <p className="eyebrow">Timeline</p>
             <h2 className="mt-4 font-display font-extrabold text-4xl md:text-5xl text-[var(--bg-dark)] leading-[1.05]">
-              {FALL_RECRUITMENT.semester} dates.
+              {RECRUITMENT.semester} dates.
             </h2>
             <p className="mt-5 text-[var(--muted)] text-[17px] leading-relaxed">
               Mark these on your calendar. All times Central; locations announced via email and Instagram.
@@ -199,7 +215,7 @@ export default function JoinUsPage() {
           </div>
           <div className="lg:col-span-7">
             <ol className="rounded-2xl border border-[var(--border)] bg-[var(--bg-cream)]/40 p-6 md:p-8">
-              {FALL_RECRUITMENT.timeline.map((t, i, arr) => (
+              {RECRUITMENT.timeline.map((t, i, arr) => (
                 <TimelineEvent
                   key={`${t.date}-${t.event}`}
                   date={t.date}
@@ -241,24 +257,30 @@ export default function JoinUsPage() {
       </section>
 
       <CTABand
-        title="Ready to apply?"
+        title={canApply ? "Ready to apply?" : `${RECRUITMENT.semester} recruitment.`}
         blurb={
           <>
             The application is short and the process moves quickly. Final decisions go out on{" "}
-            {FALL_RECRUITMENT.timeline.at(-1)?.date}.
+            {RECRUITMENT.timeline.at(-1)?.date}.
           </>
         }
       >
-        <TrackedAnchor
-          href={SITE.applyForm}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="btn btn-gold"
-          event="apply_click"
-          eventProperties={{ page: "join-us" }}
-        >
-          Apply Now
-        </TrackedAnchor>
+        {canApply ? (
+          <TrackedAnchor
+            href={SITE.applyForm}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="btn btn-gold"
+            event="apply_click"
+            eventProperties={{ page: "join-us" }}
+          >
+            Apply Now
+          </TrackedAnchor>
+        ) : (
+          <a href={SITE.mailingListForm} target="_blank" rel="noreferrer noopener" className="btn btn-gold">
+            Join the mailing list
+          </a>
+        )}
       </CTABand>
     </>
   );

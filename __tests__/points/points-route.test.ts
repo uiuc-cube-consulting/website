@@ -23,6 +23,7 @@ const db = {
   members: [] as Row[],
   entries: [] as Row[],
   inserts: [] as Row[],
+  ranges: [] as [string, string][],
   /** False simulates db/point-categories.sql not having been run. */
   categoryColumn: true,
 };
@@ -66,6 +67,14 @@ function fakeQuery(table: string) {
       return chain;
     },
     order() {
+      return chain;
+    },
+    gte(col: string, val: string) {
+      db.ranges.push([col, val]);
+      return chain;
+    },
+    lt(col: string, val: string) {
+      db.ranges.push([col, val]);
       return chain;
     },
     single() {
@@ -124,11 +133,13 @@ beforeEach(() => {
 
 // ── The board ────────────────────────────────────────────────────────────────
 
+const board = (query = "") => new NextRequest(`http://localhost/api/points${query}`);
+
 describe("GET /api/points", () => {
   it("breaks each member's total down by category", async () => {
     db.entries = [entry("m-1", 2, "professional"), entry("m-1", 1, "social"), entry("m-1", -1, "professional")];
 
-    const body = await (await GET()).json();
+    const body = await (await GET(board())).json();
     const priya = body.rows.find((r: { member_id: string }) => r.member_id === "m-1");
 
     expect(priya).toMatchObject({ points: 2, categories: { fundamentals: 0, professional: 1, social: 1 } });
@@ -140,7 +151,7 @@ describe("GET /api/points", () => {
     db.categoryColumn = false;
     db.entries = [entry("m-1", 3)];
 
-    const res = await GET();
+    const res = await GET(board());
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -198,5 +209,34 @@ describe("POST /api/points", () => {
     expect(res.status).toBe(503);
     expect((await res.json()).error).toMatch(/point-categories\.sql/);
     expect(db.inserts).toHaveLength(0);
+  });
+});
+
+describe("semesters", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date("2027-01-20T18:00:00Z"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+    db.ranges = [];
+    mockSession = { user: { email: "exec@x.test", role: "exec", memberId: "e-1" } };
+  });
+  afterEach(() => jest.useRealTimers());
+
+  test("the board counts only the current semester by default", async () => {
+    const body = await (await GET(board())).json();
+    expect(db.ranges).toEqual([
+      ["created_at", "2027-01-01T06:00:00.000Z"],
+      ["created_at", "2027-08-01T05:00:00.000Z"],
+    ]);
+    expect(body).toMatchObject({ semester: "sp27", canAward: true });
+    expect(body.semesters.map((s: { label: string }) => s.label)).toEqual(["Spring 2027", "Fall 2026"]);
+  });
+
+  test("a past semester can be viewed but not awarded to", async () => {
+    const body = await (await GET(board("?semester=fa26"))).json();
+    expect(db.ranges[0]).toEqual(["created_at", "2026-08-01T05:00:00.000Z"]);
+    expect(body).toMatchObject({ semester: "fa26", canAward: false });
+  });
+
+  test("an unknown semester is refused", async () => {
+    expect((await GET(board("?semester=fa99"))).status).toBe(400);
   });
 });

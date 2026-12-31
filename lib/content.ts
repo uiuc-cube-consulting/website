@@ -10,9 +10,11 @@ export const SITE = {
   instagram: "https://www.instagram.com/cubeconsulting_",
   linkedin: "https://www.linkedin.com/company/je-cube-consulting/",
   linktree: "https://linktr.ee/cubeconsulting",
-  applyForm: "https://forms.gle/9fTPQAnueTmmc5km6",
+  // This semester's Google Form. Blank hides every "Apply Now" button; the old
+  // form is closed, so paste the new link here before applications open.
+  applyForm: "" as string,
   mailingListForm: "https://forms.gle/BWdrC9vJka7QwDeC8",
-  copyrightYear: 2026,
+  copyrightYear: 2027,
 } as const;
 
 export const NAV_LINKS = [
@@ -330,21 +332,27 @@ export const ALUMNI_PLACEMENTS: Brand[] = [
   { name: "SpaceX",          logo: "/alumni/spacex.svg",   mono: true },
 ];
 
-export const FALL_RECRUITMENT = {
-  semester: "Fall 2026",
-  appsDue: "08/28/26",
-  appsDueTime: "11:59 PM",
+// The exec board's tentative Spring 2027 schedule. Internal steps (deliberations,
+// interviewer training) and unconfirmed rooms are left out on purpose.
+export const RECRUITMENT = {
+  semester: "Spring 2027",
+  appsOpen: "01/11/27",
+  appsOpenTime: "12:00 PM",
+  appsDue: "01/24/27",
+  appsDueTime: "9:00 AM",
   timeline: [
-    { date: "Aug 23", event: "Quad Day — 12:00-4:00 PM @ UIUC Main Quad" },
-    { date: "Aug 25", event: "Informational Night — 6:30-8:30 PM @ Noyes, Room 100 (Business Casual)" },
-    { date: "Aug 26", event: "Networking Night — 4:00-6:00 PM @ BrewLab Coffee" },
-    { date: "Aug 26", event: "Case Workshop — 7:00-9:00 PM @ Everitt, Room 2310 (Business Casual)" },
-    { date: "Aug 28", event: "First Round Applications Due — 11:59 PM" },
-    { date: "Sep 1", event: "Invite-only Case Training — 7:00-8:00 PM @ Everitt, Room 1302" },
-    { date: "Sep 2-4", event: "First Round Interviews" },
-    { date: "Sep 5", event: "Invite-only Social Round — 6:00-8:00 PM @ HERE Game Room" },
-    { date: "Sep 8-10", event: "Second Round Interviews" },
-    { date: "Sep 10", event: "Final Decisions" },
+    { date: "Jan 11", event: "Applications Open — 12:00 PM" },
+    { date: "Jan 19-22", event: "Tabling Week — find us around campus" },
+    { date: "Jan 20", event: "Info Night and Networking — 6:30-8:30 PM" },
+    { date: "Jan 21", event: "Networking and Games — 6:30 PM" },
+    { date: "Jan 21", event: "Case Interview Workshop — 8:00-9:00 PM" },
+    { date: "Jan 24", event: "Applications Due — 9:00 AM" },
+    { date: "Jan 26", event: "Invite-only Case Training — 7:00-8:00 PM" },
+    { date: "Jan 27-29", event: "First Round Interviews" },
+    { date: "Jan 30", event: "Networking Social — 6:00-8:00 PM" },
+    { date: "Jan 31", event: "First Round Results" },
+    { date: "Feb 2-4", event: "Second Round Group Interviews" },
+    { date: "Feb 5", event: "Final Decisions" },
   ],
 } as const;
 

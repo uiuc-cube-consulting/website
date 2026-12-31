@@ -17,6 +17,7 @@ import {
 } from "@/lib/point-catalog";
 import { extensionFor, type Evidence } from "@/lib/point-evidence";
 import { categoryTotals, type PointEntry } from "@/lib/points";
+import { semesterFor, semesterRange } from "@/lib/semester";
 
 /** PRIVATE bucket. Photos are only ever served through the evidence route. */
 export const EVIDENCE_BUCKET = "point-evidence";
@@ -97,13 +98,18 @@ function toRow(raw: RawRow): SubmissionRow {
   };
 }
 
-/** Newest first. Pass `memberId` for one member's own; omit it for everyone's (exec). */
+/**
+ * Newest first. Pass `memberId` for one member's own from this semester, which is
+ * what repeat limits and progress count; omit it for everyone's, ever (exec).
+ */
 export async function listSubmissions(opts: { memberId?: string }): Promise<ListResult> {
   const sb = db();
   if (!sb) return NOT_CONFIGURED;
 
   const base = sb.from("point_submissions").select(COLUMNS);
-  const { data, error } = await (opts.memberId ? base.eq("member_id", opts.memberId) : base).order(
+  const { data, error } = await (
+    opts.memberId ? base.eq("member_id", opts.memberId).gte("created_at", semesterRange(semesterFor()).start) : base
+  ).order(
     "created_at",
     { ascending: false }
   );
@@ -209,14 +215,18 @@ export async function reviewSubmission(
 }
 
 /**
- * A member's points per category, from the ledger: approved submissions plus
+ * A member's points per category this semester, from the ledger: approved submissions plus
  * whatever exec awarded by hand. Zeros when the ledger or its category column
  * isn't there yet, which is all the ledger could say in that state anyway.
  */
 export async function ledgerCategoryTotals(memberId: string): Promise<CategoryTotals> {
   const sb = db();
   if (!sb) return emptyCategoryTotals();
-  const { data, error } = await sb.from("point_entries").select("delta, category").eq("member_id", memberId);
+  const { data, error } = await sb
+    .from("point_entries")
+    .select("delta, category")
+    .eq("member_id", memberId)
+    .gte("created_at", semesterRange(semesterFor()).start);
   if (error || !data) return emptyCategoryTotals();
   return categoryTotals(data as Pick<PointEntry, "delta" | "category">[]).categories;
 }

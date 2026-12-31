@@ -19,6 +19,8 @@ type ApiResponse = {
   rows: StandingsRow[];
   entries?: Entry[];
   canAward?: boolean;
+  semester?: string;
+  semesters?: { key: string; label: string }[];
   ledgerMissing?: boolean;
   categoriesMissing?: boolean;
   error?: string;
@@ -37,15 +39,19 @@ export function PointsLookup() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [awardingId, setAwardingId] = useState<string | null>(null);
 
+  // Null means the current semester, whatever the server says that is.
+  const [semester, setSemester] = useState<string | null>(null);
+
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/points", { cache: "no-store" });
+      const qs = semester ? `?semester=${encodeURIComponent(semester)}` : "";
+      const r = await fetch(`/api/points${qs}`, { cache: "no-store" });
       if (!r.ok) throw new Error(`Failed to load (${r.status})`);
       setData(await r.json());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
     }
-  }, []);
+  }, [semester]);
 
   // Async fetch lives inside the IIFE, so no setState runs synchronously in the
   // effect (same pattern as RecruitingDashboard).
@@ -85,6 +91,24 @@ export function PointsLookup() {
             className="w-full pl-9 pr-4 py-2.5 rounded-full border border-[var(--border)] bg-[var(--bg-cream)]/30 text-sm focus:outline-2 focus:outline-[var(--gold)] focus:outline-offset-2"
           />
         </div>
+        {(data?.semesters?.length ?? 0) > 1 && (
+          <select
+            aria-label="Semester"
+            value={semester ?? data?.semester ?? ""}
+            onChange={(e) => {
+              setOpenId(null);
+              setAwardingId(null);
+              setSemester(e.target.value);
+            }}
+            className="rounded-full border border-[var(--border)] bg-white px-3 py-2 text-sm text-[var(--bg-dark)] focus:outline-2 focus:outline-[var(--gold)] focus:outline-offset-2"
+          >
+            {data?.semesters?.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        )}
         {hasAnyPoints && leader ? (
           <div className="inline-flex items-center gap-2 text-sm text-[var(--bg-dark)]">
             <Trophy size={16} className="text-[var(--gold-deep)]" />
