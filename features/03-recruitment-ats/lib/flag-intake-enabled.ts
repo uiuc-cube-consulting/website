@@ -1,11 +1,10 @@
 // Whether red/green flags can be filed at all.
 //
-// Turned off after the FA26 cycle closed: the applicant pool, reviews, decisions
-// and all 169 flags were archived and deleted on 2026-09-11, and the incoming
-// members should not land in a portal that invites them to start filing
-// reputational records on each other. Nothing is deleted here — FlagIntake, the
-// panels, the store and `submitFlag` are intact and still tested. This flag
-// controls REACHABILITY and INTAKE —
+// On for Spring 2027 recruiting, so members can flag prospective applicants.
+// It was off between cycles (2026-09-12 to 2026-12-31): FA26's 169 flags were
+// archived and deleted, and new members should not land in a portal that invites
+// them to file reputational records on each other. Turn it off again once the
+// cycle closes. This flag controls REACHABILITY and INTAKE —
 //
 //   · app/portal/layout.tsx   hides the "Flags" nav link
 //   · proxy.ts                redirects /portal/flags to /portal
@@ -14,7 +13,7 @@
 //   · POST /api/recruitment/flags  refuses, so a tab left open on the form
 //                             before the deploy cannot still write a row
 //
-// Flip this to `true` to bring it back — no other edit required.
+// Flip this to `false` to close it — no other edit required.
 //
 // Why POST is closed too, unlike PIPELINE_ENABLED which is reachability-only:
 // the pipeline board is a read surface, so hiding the door is the whole job. The
@@ -35,4 +34,4 @@
 // Deliberately its own module with zero imports: proxy.ts runs in the edge
 // runtime, so anything it imports must stay free of Node built-ins and of the
 // Supabase client that lib/store.ts pulls in transitively.
-export const FLAG_INTAKE_ENABLED = false;
+export const FLAG_INTAKE_ENABLED = true;
