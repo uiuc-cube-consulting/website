@@ -1,4 +1,4 @@
-import { CAMPUS_LABEL, currentRole, formatPhone, needsDirectoryReview, type Alumnus } from "@/features/07-alumni-directory/lib/alumni";
+import { CAMPUS_LABEL, currentRole, formatPhone, type Alumnus } from "@/features/07-alumni-directory/lib/alumni";
 
 const STATUS_STYLE = {
   on_campus: "bg-emerald-100 text-emerald-800",
@@ -9,8 +9,8 @@ const STATUS_STYLE = {
 const linkClass =
   "inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-white px-3 py-1.5 text-[13px] font-semibold text-[var(--bg-dark)] transition-colors hover:border-[var(--gold)]";
 
-/** One alum. `onEdit` is only passed for exec. */
-export function AlumniCard({ alumnus: a, onEdit, onReview, now }: { alumnus: Alumnus; onEdit?: () => void; onReview?: () => void; now: number }) {
+/** One person. `onEdit` is only passed for exec, `onReview` only while they still need a source review. */
+export function AlumniCard({ alumnus: a, onEdit, onReview }: { alumnus: Alumnus; onEdit?: () => void; onReview?: () => void }) {
   const role = currentRole(a);
   // When the headline is shown, the sheet's position/company is usually an
   // older job. Show it as context only when it isn't already in the headline.
@@ -41,13 +41,7 @@ export function AlumniCard({ alumnus: a, onEdit, onReview, now }: { alumnus: Alu
       {a.major && <p className="mt-2 text-[13px] text-[var(--muted)]">{a.major}</p>}
       {!!a.interests?.length && <div className="mt-3 flex flex-wrap gap-1.5">{a.interests.map((interest) => <span key={interest} className="rounded-full bg-white px-2.5 py-1 text-xs text-[var(--brand-deep)]">{interest}</span>)}</div>}
       {!!a.skills?.length && <p className="mt-2 text-xs text-[var(--muted)]">Skills: {a.skills.join(", ")}</p>}
-      <div className="mt-4 space-y-1 text-xs text-[var(--muted)]">
-        <p>{a.profile_confirmed_at ? `Member-confirmed ${new Date(a.profile_confirmed_at).toLocaleDateString()}` : `Record updated ${new Date(a.updated_at).toLocaleDateString()}`}</p>
-        <p>{needsDirectoryReview(a, now) ? "Source check needed" : "LinkedIn & UIUC evidence reviewed"}{a.review && ` · ${new Date(a.review.checked_at).toLocaleDateString()}`}</p>
-        {(a.review?.identity_status === "conflict" || a.review?.uiuc_status === "conflict") && <p className="font-semibold text-red-700">Conflicting information — confirm before relying on this record.</p>}
-        {a.review?.source_url && <a className="inline-block underline" href={a.review.source_url} target="_blank" rel="noreferrer">Review source ↗</a>}
-        {!a.member_id && now - Date.parse(a.updated_at) > 180 * 86400000 && <p>Details may be out of date; ask before assuming a current role.</p>}
-      </div>
+      {(a.review?.identity_status === "conflict" || a.review?.uiuc_status === "conflict") && <p className="mt-4 text-xs font-semibold text-red-700">Conflicting information — confirm before relying on this record.</p>}
 
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-4">
         {a.linkedin_url && (

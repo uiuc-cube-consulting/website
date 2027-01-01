@@ -81,10 +81,9 @@ it("filters membership, opted-in mentors, interests and skills", () => {
   expect(filterAlumni(rows, { membership: "alumni" })).toHaveLength(1);
 });
 it("never equates recent editing with verified identity or education", () => {
-  expect(needsDirectoryReview(alumnus, Date.parse("2026-10-30"))).toBe(true);
-  const row = { ...alumnus, review };
-  expect(needsDirectoryReview(row, Date.parse("2026-10-30"))).toBe(false);
-  expect(needsDirectoryReview(row, Date.parse("2027-10-30"))).toBe(true);
+  expect(needsDirectoryReview(alumnus)).toBe(true);
+  expect(needsDirectoryReview({ ...alumnus, review })).toBe(false);
+  expect(needsDirectoryReview({ ...alumnus, review: { ...review, uiuc_status: "conflict" } })).toBe(true);
 });
 const input = { target_kind: "member", target_id: ID, identity_status: "evidence_found", uiuc_status: "evidence_found", source_url: "https://siebelschool.illinois.edu/example", notes: "Matched by source" };
 it("requires explicit, supported evidence review statuses and a safe source", () => {

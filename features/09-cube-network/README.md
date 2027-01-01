@@ -30,19 +30,17 @@ active members can also maintain their shared fields through My Profile.
 
 ## Keeping it current
 
-Members see a confirmation date when they save shared profile details. Alumni
-show the record edit date and a stale-details warning after 180 days. This
-date does **not** prove a current employer, enrollment or degree.
-
-Exec can filter **Needs source review** and use **Review sources** on a card:
+Cards show no edit or review dates. While someone has no completed review, exec
+see a **Needs source review** filter and **Review sources** on that card; both
+disappear once it is done, and a review does not expire:
 check the same-person LinkedIn match, look for explicit Urbana-Champaign
 education evidence, record a LinkedIn/illinois.edu source and private notes.
-The source-review date is separate from profile confirmation. A changed
+A changed
 LinkedIn link invalidates the prior review. Unshared member links cannot leak
 through a review source. Reviews are denied to non-exec; API writes recheck
 the live roster rather than trusting an old JWT role.
 
-Unknown, conflicting and stale evidence stays visibly flagged. “Evidence
+Conflicting evidence stays visibly flagged to everyone. “Evidence
 reviewed” is **not formal credential verification**. Do not bulk mark records
 verified from a CUBE membership list, university-email domain or snippets.
 

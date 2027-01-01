@@ -61,7 +61,7 @@ export default async function AlumniPage() {
           CUBE when you reach out.
         </p>
       </div>
-      <p className="mt-4 text-sm text-[var(--muted)]">Keep your own details current in <a className="font-semibold text-[var(--brand)] underline" href="/portal/profile">My Profile</a>. Shared interests and contact details are opt-in. “Source check needed” is not a claim that someone did not attend UIUC.</p>
+      <p className="mt-4 text-sm text-[var(--muted)]">Keep your own details current in <a className="font-semibold text-[var(--brand)] underline" href="/portal/profile">My Profile</a>. Shared interests and contact details are opt-in.</p>
 
       {me && !me.linkedin_url && (
         <div className="mt-6 flex flex-col gap-4 rounded-2xl border border-[var(--border)] bg-white p-5 sm:flex-row sm:items-center sm:justify-between">

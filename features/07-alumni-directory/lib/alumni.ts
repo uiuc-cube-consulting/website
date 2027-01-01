@@ -108,11 +108,9 @@ function haystack(a: Alumnus): string {
   return [a.full_name, a.headline, a.company, a.position, a.major, a.cube_role, ...(a.interests ?? []), ...(a.skills ?? [])].filter(Boolean).join(" ").toLowerCase();
 }
 
-/** A recent edit is not education/identity verification or employment proof. */
-export function needsDirectoryReview(a: Alumnus, now = Date.now()): boolean {
-  const reviewed = a.review;
-  return !reviewed || reviewed.identity_status !== "evidence_found" || reviewed.uiuc_status !== "evidence_found"
-    || !Number.isFinite(Date.parse(reviewed.checked_at)) || now - Date.parse(reviewed.checked_at) > 180 * 86400000;
+/** Nobody has checked this person's sources yet, or the check found a conflict. A review doesn't expire. */
+export function needsDirectoryReview(a: Alumnus): boolean {
+  return a.review?.identity_status !== "evidence_found" || a.review.uiuc_status !== "evidence_found";
 }
 
 /**

@@ -5,6 +5,7 @@ import {
   CAMPUS_LABEL,
   filterAlumni,
   getFacets,
+  needsDirectoryReview,
   SORT_OPTIONS,
   type Alumnus,
   type CampusStatus,
@@ -30,7 +31,6 @@ const STATUS_TABS: (CampusStatus | "all")[] = ["all", "on_campus", "off_campus",
  */
 export function AlumniDirectory({ initialAlumni, isExec, reviewEndpoint }: { initialAlumni: Alumnus[]; isExec: boolean; reviewEndpoint?: string }) {
   const [alumni, setAlumni] = useState(initialAlumni);
-  const [now] = useState(() => Date.now());
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<CampusStatus | "all">("all");
   const [fields, setFields] = useState<Field[]>([]);
@@ -194,7 +194,7 @@ export function AlumniDirectory({ initialAlumni, isExec, reviewEndpoint }: { ini
             />
             Open to mentoring
           </label>
-          {isExec && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={needsReview} onChange={(e) => setNeedsReview(e.target.checked)} />Needs source review</label>}
+          {isExec && (needsReview || alumni.some(needsDirectoryReview)) && <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={needsReview} onChange={(e) => setNeedsReview(e.target.checked)} />Needs source review</label>}
 
           {activeFilterCount > 0 && (
             <button
@@ -215,7 +215,7 @@ export function AlumniDirectory({ initialAlumni, isExec, reviewEndpoint }: { ini
       {filtered.length > 0 ? (
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((a) => (
-            <AlumniCard key={a.id} alumnus={a} now={now} onEdit={isExec && !a.id.startsWith("member:") ? () => setEditing(a) : undefined} onReview={isExec ? () => setReviewing(a) : undefined} />
+            <AlumniCard key={a.id} alumnus={a} onEdit={isExec && !a.id.startsWith("member:") ? () => setEditing(a) : undefined} onReview={isExec && needsDirectoryReview(a) ? () => setReviewing(a) : undefined} />
           ))}
         </div>
       ) : (
