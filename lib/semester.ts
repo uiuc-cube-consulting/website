@@ -14,6 +14,9 @@ export type SemesterKey = string;
 /** The first semester with points in the ledger. */
 const FIRST: SemesterKey = "fa26";
 
+/** Semesters exec opened early, as MM/DD/YY. Everything else follows the calendar above. */
+const OPENED_EARLY: Record<SemesterKey, string> = { sp27: "12/31/26" };
+
 const KEY = /^(sp|fa)(\d{2})$/;
 
 export function semesterFor(at: Date = new Date()): SemesterKey {
@@ -23,7 +26,9 @@ export function semesterFor(at: Date = new Date()): SemesterKey {
     month: "numeric",
   }).formatToParts(at);
   const get = (type: string) => parts.find((p) => p.type === type)!.value;
-  return `${Number(get("month")) >= 8 ? "fa" : "sp"}${get("year")}`;
+  const key = `${Number(get("month")) >= 8 ? "fa" : "sp"}${get("year")}`;
+  const upcoming = next(key);
+  return at.toISOString() >= startOf(upcoming) ? upcoming : key;
 }
 
 export function semesterLabel(key: SemesterKey): string {
@@ -38,7 +43,8 @@ function next(key: SemesterKey): SemesterKey {
 
 function startOf(key: SemesterKey): string {
   const [, term, yy] = KEY.exec(key)!;
-  return parseDeadline(`${term === "sp" ? "01" : "08"}/01/${yy}`, "12:00 AM")!.toISOString();
+  const day = OPENED_EARLY[key] ?? `${term === "sp" ? "01" : "08"}/01/${yy}`;
+  return parseDeadline(day, "12:00 AM")!.toISOString();
 }
 
 /** `start` is inclusive, `end` exclusive. */

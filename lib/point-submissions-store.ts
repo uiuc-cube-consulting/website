@@ -100,15 +100,19 @@ function toRow(raw: RawRow): SubmissionRow {
 
 /**
  * Newest first. Pass `memberId` for one member's own from this semester, which is
- * what repeat limits and progress count; omit it for everyone's, ever (exec).
+ * what repeat limits and progress count; omit it for everyone's this semester,
+ * plus anything older still waiting on a decision (exec).
  */
 export async function listSubmissions(opts: { memberId?: string }): Promise<ListResult> {
   const sb = db();
   if (!sb) return NOT_CONFIGURED;
 
   const base = sb.from("point_submissions").select(COLUMNS);
+  const { start } = semesterRange(semesterFor());
   const { data, error } = await (
-    opts.memberId ? base.eq("member_id", opts.memberId).gte("created_at", semesterRange(semesterFor()).start) : base
+    opts.memberId
+      ? base.eq("member_id", opts.memberId).gte("created_at", start)
+      : base.or(`created_at.gte.${start},status.eq.pending`)
   ).order(
     "created_at",
     { ascending: false }

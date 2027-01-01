@@ -223,7 +223,7 @@ describe("semesters", () => {
   test("the board counts only the current semester by default", async () => {
     const body = await (await GET(board())).json();
     expect(db.ranges).toEqual([
-      ["created_at", "2027-01-01T06:00:00.000Z"],
+      ["created_at", "2026-12-31T06:00:00.000Z"],
       ["created_at", "2027-08-01T05:00:00.000Z"],
     ]);
     expect(body).toMatchObject({ semester: "sp27", canAward: true });

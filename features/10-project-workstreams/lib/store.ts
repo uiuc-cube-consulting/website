@@ -19,6 +19,7 @@ export async function liveActor(id: string): Promise<Actor|null> {
   const {data,error}=await db().from("members").select("id,role").eq("id",id).maybeSingle();
   check(error); return data;
 }
+/** Projects running now. Past semesters' projects (`active` false) stay in the database but off the page. */
 export async function listProjects(actor: Actor): Promise<Project[]> {
   const client=db();
   let ids:string[]|null=null;
@@ -28,7 +29,7 @@ export async function listProjects(actor: Actor): Promise<Project[]> {
     ids=(seats.data??[]).map((s)=>s.project_id);
     if(!ids.length)return [];
   }
-  let query=client.from("projects").select("id,name,client,cohort,active").order("cohort",{ascending:false}).order("name");
+  let query=client.from("projects").select("id,name,client,cohort,active").eq("active",true).order("cohort",{ascending:false}).order("name");
   if(ids)query=query.in("id",ids);
   const result=await query;check(result.error);return (result.data??[]) as Project[];
 }
